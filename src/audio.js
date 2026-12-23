@@ -15,17 +15,23 @@ export class AudioEngine {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       this.ctx = new AC();
-      this.master = this.ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : 0.7;
-      const comp = this.ctx.createDynamicsCompressor();
-      this.master.connect(comp).connect(this.ctx.destination);
-      const len = this.ctx.sampleRate * 2;
-      this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-      const d = this.noiseBuf.getChannelData(0);
-      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-      this.startAmbience();
+      // musik berhenti saat tab disembunyikan dan lanjut saat dibuka lagi
+      document.addEventListener('visibilitychange', () => { document.hidden ? this.ctx.suspend() : this.ctx.resume().catch(() => {}); });
+      this.build();
     }
     if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+  }
+
+  build() {
+    this.master = this.ctx.createGain();
+    this.master.gain.value = this.muted ? 0 : 0.7;
+    const comp = this.ctx.createDynamicsCompressor();
+    this.master.connect(comp).connect(this.ctx.destination);
+    const len = this.ctx.sampleRate * 2;
+    this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = this.noiseBuf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    this.startAmbience();
   }
 
   setMuted(m) {
@@ -127,24 +133,127 @@ export class AudioEngine {
     this.tone(900, 340, 1.8, 0.08, 'sine', 0.5, 0.3);
   }
 
+  // ---------- Suasana malam ----------
   startAmbience() {
-    const { ctx } = this, wind = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    const { ctx } = this;
+    // gema panjang dari noise yang meluruh, memberi kesan halaman luas dan kosong
+    const len = ctx.sampleRate * 3.5, ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3; }
+    this.reverb = ctx.createConvolver();
+    this.reverb.buffer = ir;
+    const wet = ctx.createGain(), dark = ctx.createBiquadFilter();
+    wet.gain.value = 0.5; dark.type = 'lowpass'; dark.frequency.value = 2400;
+    this.reverb.connect(dark).connect(wet).connect(this.master);
+    this.music = ctx.createGain();
+    this.music.connect(this.master); this.music.connect(this.reverb);
+
+    // angin pelan
+    const wind = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
     wind.buffer = this.noiseBuf; wind.loop = true;
-    f.type = 'lowpass'; f.frequency.value = 260; g.gain.value = 0.05;
+    f.type = 'lowpass'; f.frequency.value = 260; g.gain.value = 0.032;
     wind.connect(f).connect(g).connect(this.master);
     const lfo = ctx.createOscillator(), depth = ctx.createGain();
-    lfo.frequency.value = 0.09; depth.gain.value = 0.025;
+    lfo.frequency.value = 0.09; depth.gain.value = 0.016;
     lfo.connect(depth).connect(g.gain);
     wind.start(); lfo.start();
-    // jangkrik: nada tinggi yang dipotong LFO cepat dan lambat
-    for (const [freq, chirp, slow] of [[4300, 27, 0.7], [4850, 31, 0.43]]) {
-      const o = ctx.createOscillator(), a = ctx.createGain(), b = ctx.createGain();
-      o.frequency.value = freq; a.gain.value = 0; b.gain.value = 0;
-      const l1 = ctx.createOscillator(), l2 = ctx.createOscillator(), d2 = ctx.createGain();
-      l1.frequency.value = chirp; l2.frequency.value = slow; l2.type = 'square'; d2.gain.value = 0.006;
-      l1.connect(a.gain); l2.connect(d2).connect(b.gain);
-      o.connect(a).connect(b).connect(this.master);
-      o.start(); l1.start(); l2.start();
+
+    // dengung rendah yang mengalun naik-turun (D dan A, sedikit sumbang)
+    const pad = ctx.createBiquadFilter(), swell = ctx.createGain(), slow = ctx.createOscillator(), amt = ctx.createGain();
+    pad.type = 'lowpass'; pad.frequency.value = 320; swell.gain.value = 0.021;
+    slow.frequency.value = 0.055; amt.gain.value = 0.01;
+    slow.connect(amt).connect(swell.gain); slow.start();
+    for (const hz of [73.4, 73.9, 110, 110.6, 146.8]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz; o.connect(pad); o.start(); }
+    pad.connect(swell).connect(this.music);
+
+    this.phrase = 0;
+    this.nextPhrase = ctx.currentTime + 1.5;
+    this.nextCricket = ctx.currentTime + 5;
+    this.scheduleAmbience();
+    this.timer = setInterval(() => this.scheduleAmbience(), 500);
+  }
+
+  // Menjadwalkan nada sedikit di depan jam audio, sehingga tempo tetap stabil.
+  scheduleAmbience(ahead = 1.5) {
+    const until = this.ctx.currentTime + ahead;
+    while (this.nextPhrase < until) this.nextPhrase += this.playPhrase(this.nextPhrase);
+    while (this.nextCricket < until) { this.cricket(this.nextCricket); this.nextCricket += 9 + Math.random() * 13; }
+  }
+
+  // Melodi asli bertangga nada pelog: D, Es, F, A, Bes. Angka = [indeks nada, ketukan], null = diam.
+  playPhrase(t0) {
+    const scale = [220, 233.1, 293.7, 311.1, 349.2, 440, 466.2, 587.3], beat = 1.2;
+    const phrases = [
+      [[5, 2], [6, 1], [5, 3], [4, 1], [3, 1], [2, 4], [null, 2]],
+      [[2, 1], [3, 1], [4, 2], [3, 1], [2, 1], [1, 2], [0, 4], [null, 2]],
+      [[7, 3], [6, 1], [5, 2], [4, 1], [5, 1], [3, 4], [null, 2]],
+      [[4, 1.5], [3, 0.5], [2, 2], [0, 2], [1, 1], [2, 5], [null, 4]],
+    ];
+    const notes = phrases[this.phrase++ % phrases.length];
+    let t = t0;
+    for (const [i, beats] of notes) {
+      if (i !== null) this.suling(scale[i], t + Math.random() * 0.05, beats * beat);
+      t += beats * beat;
     }
+    // bilah gamelan jarang-jarang di bawah melodi
+    const bars = [146.8, 220, 174.6, 233.1];
+    for (let b = 0, k = 0; t0 + b * beat < t - beat; b += 2, k++) this.gender(bars[k % bars.length], t0 + b * beat, k % 4 ? 0.028 : 0.045);
+    return t - t0;
+  }
+
+  suling(freq, t, dur) {
+    const { ctx } = this, out = ctx.createGain(), vib = ctx.createOscillator(), depth = ctx.createGain();
+    out.gain.setValueAtTime(0, t);
+    out.gain.linearRampToValueAtTime(0.066, t + Math.min(0.35, dur * 0.4));
+    out.gain.setTargetAtTime(0.045, t + dur * 0.5, dur * 0.25);
+    out.gain.setTargetAtTime(0, t + dur * 0.92, 0.16);
+    out.connect(this.music);
+    // vibrato baru terasa di ujung nada panjang
+    vib.frequency.value = 4.6;
+    depth.gain.setValueAtTime(0, t);
+    depth.gain.linearRampToValueAtTime(freq * 0.011, t + Math.min(dur, 1.6));
+    vib.connect(depth);
+    const end = t + dur + 1;
+    for (const [m, type, v] of [[1, 'sine', 1], [1, 'triangle', 0.25], [2, 'sine', 0.12]]) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; g.gain.value = v;
+      o.frequency.setValueAtTime(freq * m * 0.965, t); // nada meluncur naik dari bawah
+      o.frequency.exponentialRampToValueAtTime(freq * m, t + 0.16);
+      depth.connect(o.frequency);
+      o.connect(g).connect(out); o.start(t); o.stop(end);
+    }
+    const breath = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), bg = ctx.createGain();
+    breath.buffer = this.noiseBuf; breath.loop = true;
+    bp.type = 'bandpass'; bp.frequency.value = freq * 3; bp.Q.value = 1.5; bg.gain.value = 0.1;
+    breath.connect(bp).connect(bg).connect(out);
+    breath.start(t, Math.random()); breath.stop(end);
+    vib.start(t); vib.stop(end);
+  }
+
+  gender(freq, t, gain) {
+    for (const [m, v, d] of [[1, 1, 4.2], [1.006, 0.6, 4], [2.76, 0.16, 1.4]]) {
+      const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.frequency.value = freq * m;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(gain * v, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g).connect(this.music); o.start(t); o.stop(t + d + 0.05);
+    }
+  }
+
+  // Seekor jangkrik jauh: beberapa derik pendek, lalu sunyi lama.
+  cricket(t) {
+    const { ctx } = this, o = ctx.createOscillator(), g = ctx.createGain(), pan = ctx.createStereoPanner();
+    const n = 3 + Math.floor(Math.random() * 3);
+    o.frequency.value = 4100 + Math.random() * 500;
+    pan.pan.value = Math.random() * 1.6 - 0.8;
+    g.gain.setValueAtTime(0, t);
+    for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) {
+      const s = t + i * 0.42 + j * 0.045;
+      g.gain.linearRampToValueAtTime(0.009, s + 0.012);
+      g.gain.linearRampToValueAtTime(0, s + 0.034);
+      g.gain.setValueAtTime(0, s + 0.044);
+    }
+    o.connect(g).connect(pan); pan.connect(this.master); pan.connect(this.reverb);
+    o.start(t); o.stop(t + n * 0.42 + 0.2);
   }
 }
