@@ -115,7 +115,7 @@ export class UI {
   }
   paintStats({ globalPlays: all, totalPlays, lastPlayedAt }, loading = false) {
     const n = (x) => x.toLocaleString('id-ID');
-    $('plays').textContent = all !== null ? `Dimainkan global: ${n(all)} kali` : loading ? 'Dimainkan global: ...' : `Dimainkan di perangkat ini: ${n(totalPlays)} kali`;
+    $('plays').textContent = all !== null ? `Dimainkan: ${n(all)} kali` : loading ? 'Dimainkan: ...' : `Dimainkan di perangkat ini: ${n(totalPlays)} kali`;
     $('lastPlayed').textContent = `Terakhir dimainkan: ${lastPlayedAt ? formatWib(lastPlayedAt) : 'belum pernah'}`;
   }
   openMenu() {
