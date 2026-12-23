@@ -62,8 +62,11 @@ export class Effects {
     this.smoke = new Pool(scene, 260, THREE.NormalBlending);
     this.fire = new Pool(scene, 900, THREE.AdditiveBlending);
     // lampu ledakan disiapkan di awal; menambah lampu saat main memicu kompilasi ulang shader
-    this.flashes = [0, 1].map(() => { const l = new THREE.PointLight(0xffa050, 0, 16, 1.6); scene.add(l); return l; });
-    this.nextFlash = 0;
+    // satu lampu dipakai bergantian: ledakan, atau nyala Banaspati saat tidak ada ledakan
+    this.light = new THREE.PointLight(0xffa050, 0, 16, 1.6);
+    scene.add(this.light);
+    this.flash = 0;
+    this.flashAt = new THREE.Vector3();
     this.shake = 0;
   }
   setScale(s) { this.smoke.mat.uniforms.uScale.value = this.fire.mat.uniforms.uScale.value = s; }
@@ -116,15 +119,14 @@ export class Effects {
     this.burst(this.fire, 90, p, [3.2, 1.2, 0.25], { size: 0.75, speed: 8, up: 2, drag: 2.6, life: 0.65, spread: 0.3 });
     this.burst(this.fire, 70, p, [4, 2.4, 0.8], { size: 0.15, speed: 11, up: 4, gravity: 9, life: 1, spread: 0.2 });
     this.burst(this.smoke, 34, p, [0.09, 0.08, 0.085], { size: 1.2, grow: 2.2, speed: 3, up: 1.8, drag: 1.6, alpha: 0.5, life: 1.7, spread: 0.8 });
-    const l = this.flashes[this.nextFlash++ % this.flashes.length];
-    l.position.set(p.x, p.y + 1.6, p.z);
-    l.intensity = 140;
+    this.flashAt.set(p.x, p.y + 1.6, p.z);
+    this.flash = 140;
     this.shake = 1;
   }
   update(dt) {
     this.smoke.update(dt); this.fire.update(dt);
-    for (const l of this.flashes) l.intensity = l.intensity < 0.5 ? 0 : l.intensity * Math.exp(-7 * dt);
+    this.flash = this.flash < 4 ? 0 : this.flash * Math.exp(-7 * dt);
     this.shake = Math.max(0, this.shake - dt * 2.2);
   }
-  clear() { this.smoke.clear(); this.fire.clear(); this.flashes.forEach((l) => { l.intensity = 0; }); this.shake = 0; }
+  clear() { this.smoke.clear(); this.fire.clear(); this.flash = 0; this.shake = 0; }
 }

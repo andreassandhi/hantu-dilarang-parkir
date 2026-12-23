@@ -4,6 +4,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { FXAAPass } from 'three/examples/jsm/postprocessing/FXAAPass.js';
 import { createEnvironment, createUnit, createGhost, createProjectile, createOrb, createUstadModel, createBiksuModel, createBeam, createTargetRing } from './models.js';
 import { Effects } from './effects.js';
 import {
@@ -21,6 +22,21 @@ const BEAM_IDLE = new THREE.Color(0xc8762a), BEAM_LOCK = new THREE.Color(0xffc04
 const BLESSED = new THREE.Color(0xffd77a), EMERALD = new THREE.Color(0x35d890), GOLD = new THREE.Color(0xffc24a);
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
 
+// Tingkat kualitas dari yang paling tajam. Game turun sendiri bila terlalu berat.
+// MSAA mahal di GPU terintegrasi, jadi tingkat berikutnya memakai FXAA (samples 0).
+const QUALITY = [
+  { maxRatio: 1.5, scale: 1, samples: 4 },
+  { maxRatio: 1, scale: 1, samples: 0 },
+  { maxRatio: 1, scale: 0.85, samples: 0 },
+  { maxRatio: 1, scale: 0.72, samples: 0 },
+  { maxRatio: 1, scale: 0.6, samples: 0 },
+];
+// GPU bawaan laptop dan HP langsung mulai dari tingkat FXAA
+function startQuality(gl) {
+  const ext = gl.getExtension('WEBGL_debug_renderer_info');
+  return /intel|iris|uhd|mali|adreno|powervr|apple gpu|swiftshader|llvmpipe/i.test(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '') ? 1 : 0;
+}
+
 export class Game {
   constructor(canvas, audio, hooks) {
     this.canvas = canvas; this.audio = audio; this.hooks = hooks;
@@ -28,6 +44,7 @@ export class Game {
     this.selected = null; this.shovel = false; this.hover = null;
     this.ustad = null; this.biksu = null; this.drag = null;
     this.units = []; this.ghosts = []; this.shots = []; this.orbs = [];
+    this.gaps = [];
     this.setupRenderer();
     this.setupScene();
     this.setupControls();
@@ -44,12 +61,14 @@ export class Game {
 
   // ---------- Setup ----------
   setupRenderer() {
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'high-performance' });
+    this.quality = startQuality(r.getContext());
     r.shadowMap.enabled = true;
     // Sejak three r182, PCFSoftShadowMap digabung ke PCFShadowMap yang kini sudah lembut.
     r.shadowMap.type = THREE.PCFShadowMap;
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.05;
+    r.shadowMap.autoUpdate = false; // bayangan digambar selang satu bingkai, lihat frame()
   }
 
   setupScene() {
@@ -78,8 +97,6 @@ export class Game {
     // lampu Ustad juga disiapkan sejak awal, padam sampai Wave 2
     this.ustadLight = new THREE.PointLight(0xffdf9a, 0, 8, 1.6);
     s.add(this.ustadLight);
-    this.fireLight = new THREE.PointLight(0xff7a28, 0, 6, 1.8); // mengikuti Banaspati terdepan
-    s.add(this.fireLight);
 
     // garis tarik Biksu dan cincin target: satu untuk incaran, satu untuk yang terkunci
     this.beam = createBeam();
@@ -99,12 +116,14 @@ export class Game {
     h.rotation.x = -PI / 2; h.position.y = 0.05; h.visible = false;
     s.add(h);
 
-    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: QUALITY[this.quality].samples });
     this.composer = new EffectComposer(this.renderer, target);
     this.composer.addPass(new RenderPass(s, this.camera));
     this.bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.45, 0.4, 0.85);
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
+    this.fxaaPass = new FXAAPass();
+    this.composer.addPass(this.fxaaPass);
   }
 
   setupControls() {
@@ -153,15 +172,30 @@ export class Game {
     c.reset(); // juga menghapus sisa inersia damping
   }
 
+  // Turunkan resolusi render bertahap bila perangkat tidak sanggup sekitar 55 fps.
+  // Tiap jeda dibatasi 50 ms agar satu sendatan sesaat tidak menurunkan kualitas.
+  watchFps(gap) {
+    if (this.state !== 'playing' || this.paused || document.hidden || gap > 250 || this.quality >= QUALITY.length - 1) { this.gaps.length = 0; return; }
+    this.gaps.push(min(gap, 50));
+    if (this.gaps.length < 70) return;
+    const mean = this.gaps.slice(10).reduce((a, b) => a + b) / 60;
+    this.gaps.length = 0;
+    if (mean > 18.5) { this.quality++; this.resize(); }
+  }
+
   resize() {
-    const w = innerWidth, h = innerHeight, pr = min(devicePixelRatio || 1, 2);
+    const q = QUALITY[this.quality], w = innerWidth, h = innerHeight, pr = min(devicePixelRatio || 1, q.maxRatio) * q.scale;
+    for (const t of [this.composer.renderTarget1, this.composer.renderTarget2]) if (t.samples !== q.samples) { t.samples = q.samples; t.dispose(); }
+    this.fxaaPass.enabled = !q.samples;
     const offset = v2.copy(this.camera.position).sub(this.controls.target).clone();
     const ratio = this.fitDistance ? offset.length() / this.fitDistance : 0;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false);
     this.composer.setPixelRatio(pr); this.composer.setSize(w, h);
-    this.bloomPass.setSize(w * pr, h * pr);
+    // resolusi bloom dibatasi: lebih ringan dan lebar cahayanya sama di semua ukuran layar
+    const bh = min(h * pr, 640);
+    this.bloomPass.setSize(Math.round((bh * w) / h), Math.round(bh));
     this.computeFit();
     this.fx.setScale((h * pr * this.camera.projectionMatrix.elements[5]) / 2);
     // pertahankan sudut dan zoom relatif pemain setelah ukuran layar berubah
@@ -178,6 +212,7 @@ export class Game {
     g.add(createProjectile('bambu'), createProjectile('kendi'), createProjectile('doa'), createProjectile('mantra'), createOrb());
     this.scene.add(g);
     this.beam.visible = this.aimRing.visible = true;
+    this.renderer.shadowMap.needsUpdate = true;
     this.composer.render();
     this.beam.visible = this.aimRing.visible = false;
     this.scene.remove(g);
@@ -1081,7 +1116,8 @@ export class Game {
 
   frame(now) {
     requestAnimationFrame(this.frame);
-    const dt = min(0.05, max(0, (now - (this.lastFrame || now)) / 1000));
+    const gap = now - (this.lastFrame || now), dt = min(0.05, max(0, gap / 1000));
+    this.watchFps(gap);
     this.lastFrame = now;
     if (!this.paused) {
       this.time += dt;
@@ -1093,13 +1129,18 @@ export class Game {
     this.controls.update();
     this.updateDrag();
     const fire = this.ghosts.reduce((a, g) => (g.type === 'banaspati' && !g.dying && (!a || g.x < a.x) ? g : a), null);
-    if (fire) this.fireLight.position.set(fire.x, 1.5, fire.z + 0.4);
-    this.fireLight.intensity = fire ? 4 + sin(this.time * 19) * 0.6 : 0;
+    const lamp = this.fx.light;
+    if (this.fx.flash) lamp.position.copy(this.fx.flashAt);
+    else if (fire) lamp.position.set(fire.x, 1.5, fire.z + 0.4);
+    lamp.distance = this.fx.flash ? 16 : 6;
+    lamp.intensity = this.fx.flash || (fire ? 4 + sin(this.time * 19) * 0.6 : 0);
     this.hooks.floats(this, this.paused ? 0 : dt);
     // guncangan hanya offset sesaat, dikembalikan setelah render agar kamera tidak bergeser
     const s = this.fx.shake ** 2 * 0.45, t = this.time;
     const ox = sin(t * 71) * s, oy = sin(t * 93 + 1) * s;
     this.camera.position.x += ox; this.camera.position.y += oy;
+    this.odd = !this.odd;
+    this.renderer.shadowMap.needsUpdate = this.odd;
     this.composer.render(dt);
     this.camera.position.x -= ox; this.camera.position.y -= oy;
   }

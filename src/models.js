@@ -49,7 +49,7 @@ function reshape(geo, fn) {
   return geo;
 }
 // Daun melengkung: pangkal di origin, memanjang ke +Y lalu merunduk ke +Z.
-const leaf = (w, l, bend) => reshape(new THREE.PlaneGeometry(1, 1, 4, 10), (v) => {
+const leaf = (w, l, bend, sx = 4, sy = 10) => reshape(new THREE.PlaneGeometry(1, 1, sx, sy), (v) => {
   const t = v.y + 0.5, half = Math.pow(sin(PI * Math.min(1, t * 0.92 + 0.06)), 0.6);
   v.set(v.x * w * half, l * t * (1 - bend * t * 0.55), l * bend * t * t * 0.75 + Math.abs(v.x) * w * 0.25);
 });
@@ -1037,7 +1037,7 @@ export function createEnvironment() {
     const s = 0.6 + rnd() * 0.9;
     tufts.push(matrix([x, -0.12, z], [0, rnd() * 6, 0], [s, s, s]));
   }
-  instanced(bake('tuft', () => [0, 1, 2, 3, 4, 5, 6].map((i) => at(leaf(0.08, 0.55, 0.7), [0, 0, 0], [0.15, i * 0.9, 0]))), 'leafDark', tufts, group, false);
+  instanced(bake('tuft', () => [0, 1, 2, 3, 4, 5, 6].map((i) => at(leaf(0.08, 0.55, 0.7, 2, 4), [0, 0, 0], [0.15, i * 0.9, 0]))), 'leafDark', tufts, group, false);
 
   // nisan tua di sisi kedatangan hantu
   const graves = [[12.6, -4.2], [14.2, -1.6], [12.9, 1.2], [14.8, 3.6], [16.6, -3.6], [16.9, 1]].map(([x, z]) => matrix([x, -0.12, z], [(rnd() - 0.5) * 0.25, -0.9 + rnd() * 0.5, (rnd() - 0.5) * 0.3]));
