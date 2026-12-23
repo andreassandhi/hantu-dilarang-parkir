@@ -57,6 +57,18 @@ Mulai Wave 4, Biksu berdiri di samping Ustad dan khusus menangani hantu Asia Ten
 
 Keempatnya bisa didoakan Ustad.
 
+## Mode Penyerang: Bebaskan Raja Hantu
+
+Pilih kartu hantu di bawah, lalu klik lingkaran ungu di sisi kanan salah satu jalur. Tembus halaman Pak Ustad dan pecahkan Segel Raja Hantu di dekat teras.
+
+- **Energi Mistis** datang dari kabut malam yang jumlahnya terbatas dan dari menghancurkan tanaman lawan. Kalah bila energi habis dan tidak ada hantu tersisa.
+- Hantu **ID** rawan doa Ustad. Hantu **SEA** kebal Ustad, tetapi diincar Biksu (Stage 2 dan 3).
+- Biksu mengincar satu hantu sampai kalah, jadi hantu SEA murah bisa menjadi umpan.
+- Petasan terkubur sebagai ranjau. Pancing dengan Tuyul.
+- Jalur terdepan paling dekat ke segel. Di Stage 3 tanaman yang hancur ditanam lagi memakai panen Bunga Melati.
+
+Biaya kartu, denah, dan tingkat kesulitan ada di `SUMMONS`, `OFFENSE`, dan `STAGES` di `src/config.js`.
+
 ## Struktur
 
 ```
@@ -68,6 +80,7 @@ src/game.js           renderer, bloom, kamera, input, simulasi
 src/models.js         model unit, hantu, dan lingkungan
 src/textures.js       tekstur PBR prosedural
 src/effects.js        partikel, kilatan, guncangan layar
+src/offenseMode.js    Mode Penyerang: AI pertahanan, segel, kiriman pemain
 src/audio.js          synthesizer Web Audio
 src/ui.js, style.css  tampilan HUD
 ```

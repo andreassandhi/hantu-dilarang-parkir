@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Hantu Dilarang Parkir!</title>
-  <meta name="description" content="Tower defense 3D bertema hantu Indonesia. Tanam melati, bambu runcing, dan petasan untuk menjaga rumah sampai subuh.">
+  <meta name="description" content="Tower defense 3D bertema hantu Indonesia. Jaga rumah sampai subuh, atau pimpin para hantu membebaskan Raja Hantu.">
   <meta name="theme-color" content="#0b1424">
   <meta property="og:title" content="Hantu Dilarang Parkir!">
   <meta property="og:description" content="Jaga rumah dari pocong, tuyul, kuntilanak, dan genderuwo sampai subuh.">
@@ -17,11 +17,13 @@
   <div id="hud" hidden>
     <div id="floats" aria-hidden="true"></div>
     <div id="top">
-      <div id="energy" title="Energi Melati"><svg viewBox="-12 -12 24 24" aria-hidden="true"><g fill="#f6efdc" stroke="#23314a" stroke-width=".8"><ellipse cy="-6" rx="3.6" ry="5.4"/><ellipse cy="-6" rx="3.6" ry="5.4" transform="rotate(72)"/><ellipse cy="-6" rx="3.6" ry="5.4" transform="rotate(144)"/><ellipse cy="-6" rx="3.6" ry="5.4" transform="rotate(216)"/><ellipse cy="-6" rx="3.6" ry="5.4" transform="rotate(288)"/></g><circle r="2.8" fill="#e8a02c"/></svg><b id="amount">150</b></div>
-      <div id="cards" role="group" aria-label="Unit pertahanan"></div>
+      <div id="energy" title="Energi Melati"><svg viewBox="-12 -12 24 24" aria-hidden="true"><g fill="#f6efdc" stroke="#23314a" stroke-width=".8"><ellipse cy="-6" rx="3.6" ry="5.4"/><ellipse cy="-6" rx="3.6" ry="5.4" transform="rotate(72)"/><ellipse cy="-6" rx="3.6" ry="5.4" transform="rotate(144)"/><ellipse cy="-6" rx="3.6" ry="5.4" transform="rotate(216)"/><ellipse cy="-6" rx="3.6" ry="5.4" transform="rotate(288)"/></g><circle r="2.8" fill="#e8a02c"/></svg><svg class="aura" viewBox="-12 -12 24 24" aria-hidden="true"><path d="M3-10.500A10.500 10.500 0 1 0 10.500 3 8.500 8.500 0 0 1 3-10.500z" fill="#7a3fc4" stroke="#23314a" stroke-width=".8"/><circle cx="5" cy="-4" r="1.500" fill="#e8a02c"/></svg><b id="amount">150</b></div>
+      <div id="cards" class="cards" role="group" aria-label="Unit pertahanan"></div>
+      <div id="summons" class="cards" role="group" aria-label="Hantu yang bisa dikirim" hidden></div>
       <button id="shovel" type="button" title="Sekop: hapus unit (S)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2h6v2.4h-1.8V12H16v4.5c0 3-2 4.8-4 5.5-2-.7-4-2.5-4-5.5V12h2.800V4.400H9z" fill="currentColor"/></svg><span>Sekop</span></button>
     </div>
-    <div id="progress"><span id="wave">Persiapan</span><div id="bar" role="progressbar" aria-label="Hantu diusir" aria-valuemin="0" aria-valuemax="100"><div id="fill"></div></div><div id="guards"><div id="ustad" hidden></div><div id="biksu" hidden>Biksu [SEA - Tarik Garis]</div></div></div>
+    <p id="role"></p>
+    <div id="progress"><span id="wave">Persiapan</span><div id="bar" role="progressbar" aria-label="Hantu diusir" aria-valuemin="0" aria-valuemax="100"><div id="fill"></div></div><div id="guards"><div id="ustad" hidden></div><div id="biksu" hidden>Biksu [SEA - Tarik Garis]</div><div id="fog" hidden></div></div></div>
     <p id="hint" role="status"></p>
     <div id="notice" aria-live="polite"><strong id="noticeTitle"></strong><span id="noticeSub"></span></div>
     <div id="tools">
@@ -34,18 +36,28 @@
   </div>
 
   <section id="menu" class="screen" hidden>
-    <div class="label">
+    <div class="label wide">
       <h1>Hantu Dilarang Parkir!<small>Jaga malam sampai subuh</small></h1>
-      <p>Tanam pertahanan di halaman dan tahan empat gelombang hantu sebelum mereka mencapai rumah. Ustad membantu mulai Wave 2, Biksu mulai Wave 4.</p>
+      <div id="modes">
+        <section>
+          <h2>Jaga Malam</h2><h3>Main sebagai penjaga</h3>
+          <p>Tanam pertahanan dan tahan empat gelombang hantu sebelum mereka mencapai rumah. Ustad dan Biksu akan membantu.</p>
+          <button id="play" class="big" type="button">Mulai Jaga</button>
+        </section>
+        <section>
+          <h2>Bebaskan Raja Hantu</h2><h3>Main sebagai penyerang</h3>
+          <p>Kirim hantu menembus halaman Pak Ustad, lalu pecahkan segel yang mengurung Raja Hantu.</p>
+          <div id="stages"></div>
+        </section>
+      </div>
       <ul>
-        <li><b>Klik kiri / ketuk</b> untuk menanam dan memungut Energi Melati</li>
+        <li><b>Klik kiri / ketuk</b> untuk memilih kartu, menanam, atau mengirim hantu</li>
         <li><b>Klik kanan + geser / dua jari</b> untuk memutar kamera</li>
-        <li><b>1 sampai 5</b> memilih unit, <b>S</b> sekop, <b>R</b> reset kamera</li>
+        <li><b>Angka 1, 2, 3...</b> memilih kartu, <b>R</b> reset kamera, <b>P</b> jeda</li>
       </ul>
-      <button id="play" class="big" type="button">Mulai Jaga</button>
     </div>
   </section>
-  <section id="paused" class="screen" hidden><div class="label"><h2>Dijeda</h2><button id="resume" class="big" type="button">Lanjutkan</button><button id="infoPause" class="link" type="button">Info Hantu</button></div></section>
+  <section id="paused" class="screen" hidden><div class="label"><h2>Dijeda</h2><button id="resume" class="big" type="button">Lanjutkan</button><button id="infoPause" class="link" type="button">Info Hantu</button><button id="quit" class="link" type="button">Menu Utama</button></div></section>
   <section id="ghosts" class="screen" hidden>
     <div class="label wide">
       <h2>Info Hantu</h2>
@@ -56,7 +68,7 @@
       <button id="infoClose" class="big" type="button">Tutup</button>
     </div>
   </section>
-  <section id="end" class="screen" hidden><div class="label"><h2 id="endTitle"></h2><p id="endText"></p><button id="again" class="big" type="button">Main Lagi</button></div></section>
+  <section id="end" class="screen" hidden><div class="label"><h2 id="endTitle"></h2><p id="endText"></p><button id="next" class="big" type="button" hidden>Stage Berikutnya</button> <button id="again" class="big" type="button">Main Lagi</button><button id="toMenu" class="link" type="button">Menu Utama</button></div></section>
 
   <noscript>Game ini memerlukan JavaScript.</noscript>
   <script type="module" src="/src/main.js"></script>

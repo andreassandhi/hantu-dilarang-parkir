@@ -5,11 +5,12 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { FXAAPass } from 'three/examples/jsm/postprocessing/FXAAPass.js';
-import { createEnvironment, createUnit, createGhost, createProjectile, createOrb, createUstadModel, createBiksuModel, createBeam, createTargetRing } from './models.js';
+import { createEnvironment, createUnit, createGhost, createProjectile, createOrb, createUstadModel, createBiksuModel, createBeam, createTargetRing, createGhostKingSealModel } from './models.js';
 import { Effects } from './effects.js';
+import { OffenseMode } from './offenseMode.js';
 import {
   ROWS, COLS, TILE, START_ENERGY, ORB_VALUE, SKY_ORB_INTERVAL, ORB_LIFETIME, SPAWN_X, FIRE_X, HOUSE_X, PREP_TIME,
-  UNITS, UNIT_ORDER, GHOSTS, WAVES, USTAD, BIKSU, waveSize, colToX, rowToZ,
+  UNITS, UNIT_ORDER, GHOSTS, WAVES, USTAD, BIKSU, OFFENSE, waveSize, colToX, rowToZ,
 } from './config.js';
 
 const { sin, cos, abs, max, min, PI } = Math;
@@ -43,6 +44,7 @@ export class Game {
     this.time = 0; this.state = 'menu'; this.paused = false; this.debugCamera = false;
     this.selected = null; this.shovel = false; this.hover = null;
     this.ustad = null; this.biksu = null; this.drag = null;
+    this.offense = null; // terisi hanya saat Mode Penyerang
     this.units = []; this.ghosts = []; this.shots = []; this.orbs = [];
     this.gaps = [];
     this.setupRenderer();
@@ -76,7 +78,8 @@ export class Game {
     s.background = new THREE.Color(0x0b1424);
     s.fog = new THREE.Fog(0x0b1424, 34, 90);
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.5, 220);
-    s.add(new THREE.HemisphereLight(0x8fa8dc, 0x3a3222, 1.9));
+    this.hemi = new THREE.HemisphereLight(0x8fa8dc, 0x3a3222, 1.9);
+    s.add(this.hemi);
     const moon = this.moonLight = new THREE.DirectionalLight(0xb4c8ff, 2.3);
     moon.position.set(9, 19, 9);
     moon.castShadow = true;
@@ -129,7 +132,7 @@ export class Game {
   setupControls() {
     const c = this.controls = new OrbitControls(this.camera, this.canvas);
     c.enableDamping = true; c.dampingFactor = 0.05;
-    c.target.set(-1.2, 0, 0.2);
+    c.target.set(-1.2, 0, this.offense ? 1.7 : 0.2);
     this.setDebugCamera(false);
   }
 
@@ -151,12 +154,14 @@ export class Game {
     const cam = this.camera, pts = [];
     for (const x of [-12.2, 10]) for (const z of [-5.6, 5.6]) pts.push(new THREE.Vector3(x, 0, z));
     pts.push(new THREE.Vector3(-6, 2.2, -5), new THREE.Vector3(9, 2.6, -5));
-    const topRoom = 1 - (2 * min(150, innerHeight * 0.24)) / innerHeight;
+    // sisakan ruang untuk kartu: di atas saat menjaga, di bawah saat menyerang
+    const deck = (2 * min(150, innerHeight * 0.24)) / innerHeight;
+    const topRoom = this.offense ? 0.86 : 1 - deck, floor = this.offense ? deck - 1 : -0.95;
     let d = 14;
     for (; d < 90; d += 0.5) {
       cam.position.copy(this.controls.target).addScaledVector(VIEW_DIR, d);
       cam.lookAt(this.controls.target); cam.updateMatrixWorld();
-      if (pts.every((p) => { v1.copy(p).project(cam); return abs(v1.x) < 0.97 && v1.y > -0.95 && v1.y < topRoom; })) break;
+      if (pts.every((p) => { v1.copy(p).project(cam); return abs(v1.x) < 0.97 && v1.y > floor && v1.y < topRoom; })) break;
     }
     this.fitDistance = d;
     this.controls.minDistance = d * 0.5;
@@ -166,7 +171,7 @@ export class Game {
 
   resetCamera() {
     const c = this.controls;
-    c.target.set(-1.2, 0, 0.2);
+    c.target.set(-1.2, 0, this.offense ? 1.7 : 0.2);
     this.camera.position.copy(c.target).addScaledVector(VIEW_DIR, this.fitDistance);
     c.saveState();
     c.reset(); // juga menghapus sisa inersia damping
@@ -207,7 +212,7 @@ export class Game {
     const g = new THREE.Group(), made = [];
     for (const t of UNIT_ORDER) made.push(createUnit(t));
     for (const t of Object.keys(GHOSTS)) made.push(createGhost(t));
-    made.push(createUstadModel(), createBiksuModel());
+    made.push(createUstadModel(), createBiksuModel(), createGhostKingSealModel());
     made.forEach((m, i) => { m.position.set((i * 19) / made.length - 10, 0, 0); g.add(m); });
     g.add(createProjectile('bambu'), createProjectile('kendi'), createProjectile('doa'), createProjectile('mantra'), createOrb());
     this.scene.add(g);
@@ -237,13 +242,15 @@ export class Game {
     };
     this.pickTile = () => {
       if (!ray.ray.intersectPlane(plane, v1)) return null;
-      const col = Math.floor(v1.x / TILE + COLS / 2), row = Math.floor(v1.z / TILE + ROWS / 2);
+      // Mode Penyerang: area di kanan halaman ikut dihitung sebagai kolom terakhir
+      const edge = this.offense && v1.x > (COLS / 2 - 1) * TILE && v1.x < 13.5;
+      const col = edge ? COLS - 1 : Math.floor(v1.x / TILE + COLS / 2), row = Math.floor(v1.z / TILE + ROWS / 2);
       return col >= 0 && col < COLS && row >= 0 && row < ROWS ? { col, row } : null;
     };
     // Tarik garis dari Biksu. Fase capture berjalan sebelum OrbitControls, sehingga
     // orbit bisa dimatikan dulu, juga saat Mode Kamera Bebas memakai klik kiri.
     el.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0 || active.size || this.drag || !this.biksu || this.state !== 'playing' || this.paused) return;
+      if (e.button !== 0 || active.size || this.drag || !this.biksu || this.offense || this.state !== 'playing' || this.paused) return;
       aim(e);
       if (this.pickOrb() || !this.pickBiksu()) return;
       this.drag = { id: e.pointerId, ndc: ndc.clone(), target: null };
@@ -253,7 +260,7 @@ export class Game {
       el.style.cursor = 'grabbing';
       this.audio.click();
     }, { capture: true });
-    this.pickBiksu = () => !!this.biksu && ray.intersectObject(this.biksu.obj.userData.parts.hit, false).length > 0;
+    this.pickBiksu = () => !!this.biksu && !this.offense && ray.intersectObject(this.biksu.obj.userData.parts.hit, false).length > 0;
     this.aimDrag = () => { ray.setFromCamera(this.drag.ndc, this.camera); return ray.ray; };
 
     el.addEventListener('pointerdown', (e) => {
@@ -302,6 +309,7 @@ export class Game {
     if (orb) return this.collect(orb);
     const tile = this.pickTile();
     if (!tile) return;
+    if (this.offense) return this.offense.send(tile);
     if (this.shovel) return this.dig(tile);
     if (this.selected) this.plant(tile);
   }
@@ -309,14 +317,17 @@ export class Game {
   select(type) {
     if (this.state !== 'playing' || this.paused) return;
     if (this.selected === type) return this.clearSelection();
-    if (this.energy < UNITS[type].cost) { this.audio.deny(); return this.hooks.deny(type, 'Energi Melati belum cukup'); }
-    if (this.cooldowns[type] > 0) { this.audio.deny(); return this.hooks.deny(type, 'Unit masih disiapkan'); }
+    if (this.offense) {
+      const why = this.offense.why(type);
+      if (why) { this.audio.deny(); return this.hooks.deny(type, why); }
+    } else if (this.energy < UNITS[type].cost) { this.audio.deny(); return this.hooks.deny(type, 'Energi Melati belum cukup'); }
+    else if (this.cooldowns[type] > 0) { this.audio.deny(); return this.hooks.deny(type, 'Unit masih disiapkan'); }
     this.audio.click();
     this.selected = type; this.shovel = false;
     this.hooks.selection(this);
   }
   toggleShovel() {
-    if (this.state !== 'playing' || this.paused) return;
+    if (this.offense || this.state !== 'playing' || this.paused) return;
     this.audio.click();
     this.shovel = !this.shovel; this.selected = null;
     this.hooks.selection(this);
@@ -335,18 +346,36 @@ export class Game {
     this.selected = null; this.shovel = false;
   }
 
-  start() {
+  // stage: null untuk mode klasik, angka untuk stage Mode Penyerang
+  start(stage = null) {
+    const switched = !!this.offense !== (stage !== null) || this.state === 'won';
     this.cleanup();
     this.resetState();
+    this.hooks.reset(stage !== null);
     this.state = 'playing'; this.paused = false;
-    this.hooks.reset();
+    if (stage !== null) new OffenseMode(this, stage); // mendaftarkan diri ke this.offense
+    if (switched) { this.computeFit(); this.resetCamera(); }
+    if (this.offense) {
+      this.hooks.selection(this);
+      this.hooks.hud(this);
+      this.hooks.guards(this);
+      return this.hooks.notice(`Stage ${stage + 1}: ${this.offense.stage.name}`, 'Pilih kartu hantu, lalu klik lingkaran ungu di sisi kanan');
+    }
     this.hooks.selection(this);
     this.hooks.hud(this);
     this.hooks.notice('Siapkan pertahanan', 'Tanam Bunga Melati dulu untuk mengumpulkan energi');
   }
 
+  toMenu() {
+    this.cleanup();
+    this.resetState();
+    this.state = 'menu'; this.paused = false;
+    this.computeFit(); this.resetCamera();
+  }
+
   cleanup() {
     this.endDrag(false);
+    if (this.offense) { this.offense.dispose(); this.offense = null; }
     if (this.biksu) { this.dynamic.remove(this.biksu.obj); this.biksu.obj.userData.dispose(); this.biksu = null; }
     this.lockRing.visible = false;
     for (const e of [...this.units, ...this.ghosts]) { this.dynamic.remove(e.obj); e.obj.userData.dispose(); }
@@ -361,11 +390,12 @@ export class Game {
   setPaused(p) { if (this.state === 'playing') { this.endDrag(false); this.paused = p; this.hooks.paused(p); } }
 
   finish(won) {
-    if (this.state !== 'playing') return;
+    if (this.state !== 'playing' && this.state !== 'finale') return;
     this.state = won ? 'won' : 'lost';
     this.endDrag(false);
     this.clearSelection();
-    won ? this.audio.win() : this.audio.lose();
+    if (!won) this.audio.lose();
+    else if (!this.offense) this.audio.win();
     this.hooks.end(won, this);
   }
 
@@ -376,17 +406,22 @@ export class Game {
     if (this.energy < def.cost) return;
     this.energy -= def.cost;
     this.cooldowns[type] = def.cooldown;
-    const obj = createUnit(type), x = colToX(col), z = rowToZ(row);
-    obj.position.set(x, 0.02, z);
-    this.dynamic.add(obj);
-    const u = { type, def, obj, col, row, x, z, hp: def.hp, age: 0, timer: def.first ?? 0.6, recoil: 0, flash: 0, pulse: 0, phase: Math.random() * 6 };
-    this.units.push(u);
-    this.grid[row][col] = u;
+    const { x, z } = this.addUnit(type, col, row);
     this.fx.dust(v1.set(x, 0.15, z), 9);
     this.audio.plant();
     if (type === 'petasan') this.audio.fuse();
     this.clearSelection();
     this.hooks.hud(this);
+  }
+
+  addUnit(type, col, row) {
+    const def = UNITS[type], obj = createUnit(type), x = colToX(col), z = rowToZ(row);
+    obj.position.set(x, 0.02, z);
+    this.dynamic.add(obj);
+    const u = { type, def, obj, col, row, x, z, hp: def.hp, age: 0, timer: def.first ?? 0.6, recoil: 0, flash: 0, pulse: 0, phase: Math.random() * 6 };
+    this.units.push(u);
+    this.grid[row][col] = u;
+    return u;
   }
 
   dig({ col, row }) {
@@ -429,7 +464,7 @@ export class Game {
     this.ghosts.push(g);
     this.hooks.label(g); // nama dan bendera negara asal
     this.ghostVoice(type);
-    if (def.immuneToUstad) {
+    if (def.immuneToUstad && !this.offense) {
       if (!this.invaded) {
         this.invaded = true;
         this.audio.wave();
@@ -442,9 +477,11 @@ export class Game {
   ghostVoice(type) { if (type === 'banaspati') this.audio.sizzle(); else if (type === 'lampor') this.audio.creak(); }
 
   hurtUnit(u, amount) {
+    if (u.isSeal) return this.offense.hurtSeal(amount);
     u.hp -= amount;
     if (u.hp > 0 || u.dead) return;
     this.removeUnit(u);
+    this.offense?.unitLost(u);
     this.fx.dust(v1.set(u.x, 0.5, u.z), 12);
     this.audio.dig();
   }
@@ -470,6 +507,7 @@ export class Game {
 
   explode(u) {
     this.removeUnit(u);
+    this.offense?.unitLost(u);
     this.fx.explode(v1.set(u.x, 0.7, u.z));
     this.audio.explode();
     for (const g of this.ghosts) {
@@ -493,19 +531,20 @@ export class Game {
   }
 
   // ---------- Ustad ----------
-  spawnUstad() {
+  spawnUstad(level = 1) {
     const obj = createUstadModel();
     this.dynamic.add(obj);
     // glow, tint, dan aura bergerak halus menuju nilai level saat ini
-    this.ustad = { obj, level: 1, prayedCount: 0, age: 0, timer: 2.2, burst: 0, burstTimer: 0, cast: 0, confused: 0, surge: 0, aura: 0, glow: 0, light: 0 };
+    this.ustad = { obj, level, prayedCount: 0, age: 0, timer: 2.2, burst: 0, burstTimer: 0, cast: 0, confused: 0, surge: 0, aura: 0, glow: 0, light: 0 };
     this.updateUstad(0);
     this.hooks.ustad(this.ustad);
+    if (this.offense) return;
     this.hooks.notice('Ustad turun ke teras', 'Doanya akan menenangkan hantu yang mendekat');
   }
 
   addPrayed() {
     const u = this.ustad;
-    if (!u) return;
+    if (!u || this.offense) return; // level Ustad lawan ditentukan stage
     u.prayedCount++;
     const next = USTAD.levels[u.level];
     if (next && u.prayedCount >= next.need) {
@@ -628,12 +667,14 @@ export class Game {
   }
 
   // ---------- Biksu ----------
-  spawnBiksu() {
+  // power: damage, interval, dan slow; stage penyerang memakai angkanya sendiri
+  spawnBiksu(power = null) {
     const obj = createBiksuModel();
     this.dynamic.add(obj);
-    this.biksu = { obj, def: { height: 2.1 }, age: 0, timer: 0, cast: 0, surge: 1, target: null, nag: 5 };
+    this.biksu = { obj, power: power || BIKSU, def: { height: 2.1 }, age: 0, timer: 0, cast: 0, surge: 1, target: null, nag: 5 };
     this.updateBiksu(0);
     this.audio.gong();
+    if (power) return;
     this.hooks.guards(this);
     this.hooks.notice('Biksu Tiba!', 'Tarik garis dari Biksu ke hantu Asia Tenggara untuk mengalahkannya.');
   }
@@ -678,6 +719,7 @@ export class Game {
       halo.color.copy(core.emissive); halo.opacity = ok ? 0.4 : 0.15;
       if (ok) this.placeRing(this.aimRing, best, 5, 1.12);
     }
+    if (this.offense) this.offense.drawBeam(this.beam, this.time);
     const t = this.biksu?.target;
     this.lockRing.visible = !!t && !t.dying && !t.gone;
     if (this.lockRing.visible) this.placeRing(this.lockRing, t, 3, 0.92);
@@ -719,7 +761,7 @@ export class Game {
     parts.staff.rotation.x = 1.0 - ready * 0.1 + c * 0.55;
     parts.head.rotation.x = 0.13 + sin(t * 1.4 - 0.5) * 0.05 - ready * 0.12;
     parts.body.rotation.x = c * 0.1; parts.body.position.y = breathe * 0.01;
-    const waiting = !b.target && !this.drag && this.ghosts.some((g) => !g.dying && g.def.origin === 'SEA' && g.x < FIRE_X);
+    const waiting = !this.offense && !b.target && !this.drag && this.ghosts.some((g) => !g.dying && g.def.origin === 'SEA' && g.x < FIRE_X);
     const call = waiting ? 0.5 + 0.5 * sin(t * 6) : 0; // aura berkedip mengajak pemain menarik garis
     parts.aura.scale.setScalar(BIKSU.aura * k * (1 + b.surge * 0.35 + call * 0.12 + sin(t * 1.6) * 0.03) + 0.01);
     parts.aura.rotation.y -= dt * (b.target ? 1.3 : 0.35);
@@ -731,11 +773,11 @@ export class Game {
       if (b.nag <= 0) { b.nag = 6; this.hooks.shrug(b, 'Tarik garis!'); }
     } else b.nag = 2.5;
     if (b.target && b.timer <= 0) {
-      b.timer = BIKSU.interval; b.cast = 1;
+      b.timer = b.power.interval; b.cast = 1;
       const obj = createProjectile('mantra');
       obj.position.set(BIKSU.x + 0.6, BIKSU.y + 1.5, BIKSU.z + 0.2);
       this.dynamic.add(obj);
-      this.shots.push({ obj, mantra: true, target: b.target, age: 0, trail: 0 });
+      this.shots.push({ obj, mantra: true, target: b.target, power: b.power, age: 0, trail: 0 });
       this.audio.mantra();
     }
   }
@@ -746,7 +788,7 @@ export class Game {
     if (g.dying || g.gone || s.age > 5) { s.gone = true; return this.fx.sealHit(p); }
     v2.set(g.obj.position.x, g.obj.position.y + g.def.height * 0.5, g.obj.position.z).sub(p);
     const d = v2.length();
-    if (d <= step + 0.35) { s.gone = true; this.fx.sealHit(p); return this.hurtGhost(g, BIKSU.damage, BIKSU.slow, 'biksu'); }
+    if (d <= step + 0.35) { s.gone = true; this.fx.sealHit(p); return this.hurtGhost(g, s.power.damage, s.power.slow, 'biksu'); }
     p.addScaledVector(v2, step / d);
     s.obj.rotation.x += dt * 9;
     s.trail -= dt;
@@ -755,9 +797,9 @@ export class Game {
 
   // ---------- Simulasi ----------
   update(dt) {
-    for (const t of UNIT_ORDER) this.cooldowns[t] = max(0, this.cooldowns[t] - dt);
-    this.updateWaves(dt);
-    this.skyTimer -= dt;
+    for (const t in this.cooldowns) this.cooldowns[t] = max(0, this.cooldowns[t] - dt);
+    if (this.offense) this.offense.update(dt);
+    else { this.updateWaves(dt); this.skyTimer -= dt; }
     if (this.skyTimer <= 0) { this.skyTimer = SKY_ORB_INTERVAL; this.dropOrb(colToX(Math.floor(Math.random() * 7)), rowToZ(Math.floor(Math.random() * ROWS)), 8); }
     if (this.ustad) this.updateUstad(dt);
     if (this.biksu) this.updateBiksu(dt);
@@ -813,7 +855,7 @@ export class Game {
       parts.petal.emissiveIntensity = 0.3 + charge * (0.7 + 0.35 * sin(t * 12)) + u.pulse * 1.4;
       parts.blooms.forEach((b, i) => b.scale.setScalar(1 + 0.04 * sin(t * 2 + i) + charge * 0.1 + u.pulse * 0.2));
       parts.plant.rotation.z = sin(t * 1.3) * 0.05;
-      if (u.timer <= 0) { u.timer = def.interval; u.pulse = 1; this.dropOrb(u.x + 0.55, u.z + 0.45, 1.4); }
+      if (u.timer <= 0) { u.timer = def.interval; u.pulse = 1; this.offense ? this.offense.harvest() : this.dropOrb(u.x + 0.55, u.z + 0.45, 1.4); }
     } else if (u.type === 'bambu' || u.type === 'kendi') {
       const r = u.recoil * u.recoil;
       if (u.type === 'bambu') {
@@ -824,7 +866,7 @@ export class Game {
         parts.body.scale.set(1 + r * 0.1, 1 - r * 0.12 + sin(t * 2) * 0.01, 1 + r * 0.1);
       }
       if (u.timer <= 0 && this.ghosts.some((g) => !g.dying && g.row === u.row && g.x > u.x - 0.3 && g.x < FIRE_X)) {
-        u.timer = def.interval; u.recoil = 1;
+        u.timer = this.offense ? this.offense.fireDelay(u) : def.interval; u.recoil = 1;
         this.shoot(u);
       }
     } else if (u.type === 'bawang') {
@@ -832,11 +874,10 @@ export class Game {
       parts.cracks.visible = hurt; parts.shell.visible = !hurt;
       parts.body.scale.set(1 + sin(t * 2) * 0.012 + u.flash * 0.05, 1 - sin(t * 2) * 0.012 - u.flash * 0.05, 1);
     } else if (u.type === 'petasan') {
-      const f = min(1, u.age / def.fuse);
+      const f = u.mine ? this.offense.mineFuse(u, dt) : min(1, u.age / def.fuse);
       parts.spark.scale.setScalar(1 + 0.5 * sin(t * 50));
       parts.body.scale.setScalar(1 + f * f * 0.28 + sin(t * 40) * 0.02 * f);
-      parts.spark.getWorldPosition(v1);
-      this.fx.fuse(v1);
+      if (!u.mine || u.armed) { parts.spark.getWorldPosition(v1); this.fx.fuse(v1); }
       if (f >= 1) return this.explode(u);
     }
     const dark = u.type === 'bawang' && u.hp / def.hp < 0.5;
@@ -909,9 +950,10 @@ export class Game {
       if (g.prey) g.row = g.prey.row;
     } else if (g.prey?.dead) g.prey = null;
     let target = null;
-    for (const u of this.units) if (!u.dead && u.row === g.row && u.type !== 'petasan' && g.x - u.x < (def.reach || 1.05) && g.x - u.x > -0.6) target = u;
+    if (g.breach) target = this.offense.target(g);
+    else for (const u of this.units) if (!u.dead && u.row === g.row && u.type !== 'petasan' && g.x - u.x < (def.reach || 1.05) && g.x - u.x > -0.6) target = u;
     g.biting = !!target;
-    let step = def.speed * TILE * rate * dt;
+    let step = def.speed * TILE * rate * dt * (this.offense ? OFFENSE.speed : 1);
     if (g.push) { // dorongan doa, dihaluskan selama beberapa bingkai
       const back = min(g.push, dt * 2.2);
       g.push -= back; g.x = min(SPAWN_X, g.x + back);
@@ -952,6 +994,7 @@ export class Game {
         if (Math.random() < dt * 2) u.flash = 1;
         this.hurtUnit(u, def.burn * dt);
       }
+      if (g.breach && target) this.offense.hurtSeal(def.burn * dt, false);
     } else if (g.type === 'lampor') {
       const w = g.phase * 1.3;
       obj.position.y = 0.12 + sin(w) * 0.12;
@@ -1068,9 +1111,11 @@ export class Game {
       this.audio.chew();
       if (Math.random() < dt * 5) target.flash = 1;
       this.hurtUnit(target, def.dps * rate * dt);
-    } else g.x -= step;
+      if (g.breach) this.offense.face(g, target.x - g.x, target.z - g.z);
+    } else if (g.breach) this.offense.walk(g, step);
+    else g.x -= step;
     obj.position.x = g.x;
-    if (g.x < HOUSE_X) this.finish(false);
+    if (this.offense) { if (!g.breach && g.x < OFFENSE.breachX) this.offense.breach(g); } else if (g.x < HOUSE_X) this.finish(false);
   }
 
   updateOrb(o, dt) {
@@ -1103,11 +1148,11 @@ export class Game {
   }
 
   updateHighlight() {
-    const h = this.hover, on = h && this.state === 'playing' && !this.paused;
+    const h = this.hover, on = h && this.state === 'playing' && !this.paused && (!this.offense || (this.selected && h.col === COLS - 1));
     this.highlight.visible = !!on;
     if (!on) return;
     const taken = !!this.grid[h.row][h.col];
-    const color = this.shovel ? (taken ? 0xff8a4a : 0x8a7a6a) : this.selected ? (taken ? 0xd8483a : 0x9fe08a) : 0xbfd0e8;
+    const color = this.offense ? 0xb07aff : this.shovel ? (taken ? 0xff8a4a : 0x8a7a6a) : this.selected ? (taken ? 0xd8483a : 0x9fe08a) : 0xbfd0e8;
     this.hlFill.material.color.set(color).multiplyScalar(0.8); this.hlRing.material.color.set(color).multiplyScalar(0.8);
     this.hlFill.material.opacity = this.selected || this.shovel ? 0.24 : 0.07;
     this.hlRing.material.opacity = this.selected || this.shovel ? 0.75 + 0.2 * sin(this.time * 5) : 0.35;
@@ -1121,7 +1166,7 @@ export class Game {
     this.lastFrame = now;
     if (!this.paused) {
       this.time += dt;
-      if (this.state === 'playing') { this.update(dt); this.hooks.tick(this); }
+      if (this.state === 'playing') { this.update(dt); this.hooks.tick(this); } else if (this.state === 'finale') this.offense.updateFinale(dt);
       this.env.update(this.time);
       this.fx.update(dt);
     }
@@ -1132,8 +1177,12 @@ export class Game {
     const lamp = this.fx.light;
     if (this.fx.flash) lamp.position.copy(this.fx.flashAt);
     else if (fire) lamp.position.set(fire.x, 1.5, fire.z + 0.4);
-    lamp.distance = this.fx.flash ? 16 : 6;
-    lamp.intensity = this.fx.flash || (fire ? 4 + sin(this.time * 19) * 0.6 : 0);
+    if (this.offense && !this.fx.flash && !fire) this.offense.lamp(lamp, this.time);
+    else {
+      lamp.color.set(0xffa050);
+      lamp.distance = this.fx.flash ? 16 : 6;
+      lamp.intensity = this.fx.flash || (fire ? 4 + sin(this.time * 19) * 0.6 : 0);
+    }
     this.hooks.floats(this, this.paused ? 0 : dt);
     // guncangan hanya offset sesaat, dikembalikan setelah render agar kamera tidak bergeser
     const s = this.fx.shake ** 2 * 0.45, t = this.time;

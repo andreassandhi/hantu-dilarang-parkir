@@ -104,6 +104,26 @@ export class AudioEngine {
     // derit kayu: gigi gergaji rendah yang tersendat
     if (this.ready('creak', 0.5)) [[92, 128, 0], [118, 84, 0.17], [76, 104, 0.32]].forEach(([a, b, d]) => this.tone(a, b, 0.17, 0.09, 'sawtooth', d, 0.03));
   }
+  // Mode Penyerang: bisikan naik saat hantu dipanggil
+  summon() {
+    if (!this.ready('summon', 0.12)) return;
+    this.tone(98, 196, 0.7, 0.15, 'triangle', 0, 0.12); this.tone(147, 311, 0.75, 0.07, 'sine', 0.05, 0.2);
+    this.hiss('bandpass', 500, 2400, 0.6, 0.08, 2.5);
+  }
+  // segel retak: denting kaca tak beraturan di atas dentum pendek
+  crack(big = false) {
+    if (!this.ready('crack', big ? 0 : 0.42)) return;
+    const n = big ? 9 : 3;
+    for (let i = 0; i < n; i++) { const f = 1500 + Math.random() * 2200; this.tone(f, f * 0.93, 0.22, 0.05, 'triangle', i * (big ? 0.12 : 0.035)); }
+    this.tone(150, 62, 0.22, big ? 0.36 : 0.2); this.hiss('highpass', 3200, 5200, 0.12, 0.09);
+  }
+  // Raja Hantu bebas: ledakan kaca, gong besar, lalu paduan nada yang naik
+  freedom() {
+    if (!this.ready('freedom', 1)) return;
+    this.hiss('highpass', 5200, 1400, 0.9, 0.24); this.tone(120, 30, 1.4, 0.5);
+    this.tone(73.4, 73, 4.2, 0.22, 'sine', 0, 0.02); this.tone(110.5, 110, 3.8, 0.13, 'triangle', 0, 0.03);
+    [[146.8, 0.25], [220, 0.6], [293.7, 0.95], [311.1, 1.3], [440, 1.65], [587.3, 2]].forEach(([f, d]) => { this.tone(f, f, 2.6 - d * 0.4, 0.085, 'sawtooth', d, 0.18); this.tone(f * 2, f * 2.004, 2.4 - d * 0.4, 0.04, 'sine', d, 0.2); });
+  }
   // gong meditasi: parsial tak selaras dengan peluruhan panjang
   gong(high = false) {
     if (!this.ready('gong', 0.25)) return;

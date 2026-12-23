@@ -105,6 +105,20 @@ export class Effects {
   ember(p) { this.burst(this.fire, 1, p, [1.3, 0.5, 0.1], { size: 0.13, speed: 0.5, up: 1.1, spread: 0.3, drag: 0.6, life: 0.7 }); }
   violet(p) { this.burst(this.smoke, 1, p, [0.12, 0.03, 0.14], { size: 0.7, grow: 0.7, speed: 0.4, up: 0.12, spread: 0.35, alpha: 0.4, life: 1.2 }); }
   fog(p) { this.burst(this.smoke, 26, p, [0.2, 0.3, 0.24], { size: 1.6, grow: 0.9, speed: 1.3, up: 0.1, spread: 1.1, drag: 1.1, alpha: 0.24, life: 3.6 }); }
+  // Mode Penyerang
+  summon(p, n = 14) { this.burst(this.fire, n, p, [0.75, 0.22, 1.3], { size: 0.24, speed: 1.5, up: 1.7, spread: 0.35, drag: 1.4, life: 0.8 }); }
+  nightMist(p) { this.burst(this.smoke, 1, p, [0.13, 0.08, 0.26], { size: 3, grow: 0.5, speed: 0.4, up: 0.06, spread: 0.6, alpha: 0.13, life: 6 }); }
+  sealChip(p) { this.burst(this.fire, 26, p, [0.4, 1.5, 0.9], { size: 0.17, speed: 3.4, up: 1.6, spread: 0.5, gravity: 6, life: 0.8 }); }
+  sealBreak(p) {
+    this.burst(this.fire, 130, p, [1.5, 0.45, 2.6], { size: 0.42, speed: 7, up: 2.4, spread: 0.7, drag: 1.7, life: 1.5 });
+    this.burst(this.fire, 120, p, [2.6, 1.7, 0.45], { size: 0.2, speed: 9, up: 4, spread: 0.7, gravity: 5, drag: 0.6, life: 1.8 });
+    this.burst(this.smoke, 26, p, [0.14, 0.06, 0.24], { size: 1.3, grow: 1.6, speed: 2.4, up: 1, spread: 0.8, drag: 1.4, alpha: 0.4, life: 2 });
+    this.shake = 1;
+  }
+  kingAura(p) {
+    this.burst(this.fire, 2, p, [0.8, 0.25, 1.4], { size: 0.34, speed: 0.9, up: 0.9, spread: 0.6, drag: 0.8, life: 1.1 });
+    this.burst(this.fire, 1, p, [1.6, 1.1, 0.35], { size: 0.14, speed: 1.6, up: 1.5, spread: 0.6, life: 1.2 });
+  }
   gloom(p) { this.burst(this.smoke, 1, p, [0.09, 0.012, 0.015], { size: 0.6, grow: 0.6, speed: 0.2, up: 0.5, spread: 0.3, alpha: 0.45, life: 0.9 }); }
   sealHit(p) { this.burst(this.fire, 12, p, [1.2, 0.6, 0.15], { size: 0.2, speed: 1.8, up: 1, spread: 0.2, drag: 2, life: 0.6 }); }
   prayHit(p) { this.burst(this.fire, 9, p, [0.9, 0.75, 0.3], { size: 0.17, speed: 1.1, up: 1.2, spread: 0.2, drag: 1.5, life: 0.7 }); }

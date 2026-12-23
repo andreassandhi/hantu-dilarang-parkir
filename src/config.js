@@ -76,3 +76,34 @@ export const WAVES = [
   { title: 'Ekspansi Asia Tenggara', gap: 1.7, list: { pocong: 1, kuntilanak: 1, banaspati: 3, lampor: 2, kolorijo: 3, palasik: 3, krasue: 1, penanggal: 2, manananggal: 2, maenak: 1, phipop: 5, aswang: 4, mada: 5 }, boss: ['hanturaya', 'aswang'], late: ['hanturaya', 'phipop', 'aswang'] },
 ];
 export const waveSize = (w) => w.boss.length + w.late.length + Object.values(w.list).reduce((a, n) => a + n, 0);
+
+// ---------- Mode Penyerang: Bebaskan Raja Hantu ----------
+// Kartu hantu pemain. cost = Energi Mistis, role tampil sebagai petunjuk taktik.
+export const SUMMONS = {
+  tuyul: { cost: 25, cooldown: 2, role: 'Umpan murah untuk memancing Petasan Banting' },
+  pocong: { cost: 40, cooldown: 2.5, role: 'Pasukan dasar pengikis Bawang Merah' },
+  banaspati: { cost: 70, cooldown: 5, role: 'Cepat, panasnya membakar tanaman dan segel' },
+  lampor: { cost: 110, cooldown: 8, role: 'Tank berat penahan tembakan' },
+  krasue: { cost: 75, cooldown: 5, role: 'Lolos dari doa Ustad, bisa jadi umpan Biksu' },
+  manananggal: { cost: 120, cooldown: 8, role: 'Terbang cepat menembus jalur Ustad' },
+  hanturaya: { cost: 240, cooldown: 18, role: 'Penghancur segel, kirim saat Biksu sibuk' },
+};
+export const SUMMON_ORDER = Object.keys(SUMMONS);
+
+// loot: Energi Mistis untuk tiap unit yang hancur. speed: pengali langkah hantu.
+export const OFFENSE = {
+  speed: 1.3, regen: 4, breachX: -8.75,
+  seal: { x: -10.15, y: 0, z: 4 },
+  loot: { melati: 45, bambu: 30, kendi: 35, bawang: 20, petasan: 15 },
+};
+// Denah 5 baris x 9 kolom, kiri = rumah. M melati, B bambu, K kendi, W bawang, P petasan (ranjau).
+// Baris terakhir paling dekat ke segel. fire = pengali jeda tembak unit, fog = cadangan kabut malam,
+// rebuild = tabungan tanam ulang dari tiap panen melati (0 = tidak menanam ulang).
+export const STAGES = [
+  { name: 'Halaman Sepi', hint: 'Dijaga Ustad saja', energy: 250, fog: 300, seal: 500, fire: 1.7, ustad: 1, biksu: null, rebuild: 0,
+    map: ['M.B..W...', 'M..B..P..', 'M..K.W...', 'M.B..P...', 'M.BB.W.P.'] },
+  { name: 'Dua Pendoa', hint: 'Ustad dan Biksu berjaga', energy: 450, fog: 500, seal: 500, fire: 2.4, ustad: 2, biksu: { damage: 16, interval: 1.3, slow: 0 }, rebuild: 0,
+    map: ['M.B.KW...', 'MB..B.PW.', 'M.K.B.W..', 'MB.B.WP..', 'M.BK.W.P.'] },
+  { name: 'Benteng Doa', hint: 'Tanaman yang hancur ditanam lagi', energy: 700, fog: 800, seal: 600, fire: 2.7, ustad: 2, biksu: { damage: 18, interval: 1.3, slow: 0 }, rebuild: 7,
+    map: ['MB.BKW.P.', 'M.BB.PW..', 'M.K.B.WP.', 'M.BKBWP..', 'MB.K.WWP.'] },
+];

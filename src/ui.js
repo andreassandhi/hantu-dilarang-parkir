@@ -1,4 +1,4 @@
-import { UNITS, UNIT_ORDER, WAVES, USTAD, GHOSTS, COUNTRIES, waveSize } from './config.js';
+import { UNITS, UNIT_ORDER, WAVES, USTAD, GHOSTS, COUNTRIES, SUMMONS, SUMMON_ORDER, STAGES, waveSize } from './config.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -17,6 +17,7 @@ export class UI {
   constructor(audio) {
     this.audio = audio;
     this.cards = {};
+    this.stage = null; // null = mode klasik, angka = stage Mode Penyerang
     this.lastEnergy = null;
     this.notices = [];
     this.floating = [];
@@ -33,14 +34,34 @@ export class UI {
       $('cards').append(b);
       this.cards[t] = b;
     });
+    SUMMON_ORDER.forEach((t, i) => {
+      const d = GHOSTS[t], s = SUMMONS[t], b = document.createElement('button');
+      const role = `${s.role}. ${d.origin === 'SEA' ? 'Kebal Ustad, rawan Biksu' : 'Rawan doa Ustad, aman dari Biksu'}`;
+      b.className = 'card'; b.type = 'button'; b.title = `${d.name} [${d.country}]: ${role} (tombol ${i + 1})`;
+      b.setAttribute('aria-label', `${d.name}, ${d.origin}, biaya ${s.cost}. ${role}`);
+      b.innerHTML = `<img alt="" src="${thumbs[t]}"><i class="origin ${d.origin}">${d.origin}</i><span class="name">${d.name}</span><span class="cost">${s.cost}</span><span class="cool"></span>`;
+      b.addEventListener('click', () => game.select(t));
+      b.addEventListener('pointerenter', () => this.showRole(t));
+      b.addEventListener('pointerleave', () => this.showRole(game.selected));
+      $('summons').append(b);
+      this.cards[t] = b;
+    });
+    STAGES.forEach((s, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'stage';
+      b.innerHTML = `<b>Stage ${i + 1}: ${s.name}</b><span>${s.hint}</span>`;
+      b.addEventListener('click', () => this.begin(i));
+      $('stages').append(b);
+    });
     WAVES.slice(1).forEach((_, i) => {
       const mark = document.createElement('i');
       mark.style.left = `${(WAVES.slice(0, i + 1).reduce((a, w) => a + waveSize(w), 0) / game.total) * 100}%`;
       $('bar').append(mark);
     });
-    const start = () => { this.audio.unlock(); this.audio.click(); $('menu').hidden = $('end').hidden = true; $('hud').hidden = false; game.start(); };
-    $('play').addEventListener('click', start);
-    $('again').addEventListener('click', start);
+    $('play').addEventListener('click', () => this.begin(null));
+    $('again').addEventListener('click', () => this.begin(this.stage));
+    $('next').addEventListener('click', () => this.begin(this.stage + 1));
+    for (const id of ['toMenu', 'quit']) $(id).addEventListener('click', () => this.openMenu());
     $('shovel').addEventListener('click', () => game.toggleShovel());
     $('pause').addEventListener('click', () => { this.audio.click(); game.setPaused(!game.paused); });
     $('resume').addEventListener('click', () => { this.audio.click(); game.setPaused(false); });
@@ -58,7 +79,7 @@ export class UI {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key.toLowerCase();
       if (!$('ghosts').hidden) { if (k === 'escape' || k === 'p') this.closeInfo(); return; }
-      if (k >= '1' && k <= '5') game.select(UNIT_ORDER[k - 1]);
+      if (k >= '1' && k <= '9') { if (this.deck()[k - 1]) game.select(this.deck()[k - 1]); }
       else if (k === 's') game.toggleShovel();
       else if (k === 'r') game.resetCamera();
       else if (k === 'm') this.toggleMute();
@@ -68,6 +89,24 @@ export class UI {
     document.addEventListener('visibilitychange', () => { if (document.hidden) game.setPaused(true); });
     $('menu').hidden = false;
     $('loading').remove();
+  }
+
+  deck() { return this.game.offense ? SUMMON_ORDER : UNIT_ORDER; }
+  begin(stage) {
+    this.audio.unlock(); this.audio.click();
+    this.stage = stage;
+    $('menu').hidden = $('end').hidden = $('paused').hidden = true; $('hud').hidden = false;
+    this.game.start(stage);
+  }
+  openMenu() {
+    this.audio.click();
+    this.game.toMenu();
+    this.reset(false);
+    $('end').hidden = $('paused').hidden = $('hud').hidden = true; $('menu').hidden = false;
+  }
+  showRole(t) {
+    const d = SUMMONS[t];
+    $('role').textContent = d ? `${GHOSTS[t].name} [${GHOSTS[t].origin}]: ${d.role}. ${GHOSTS[t].origin === 'SEA' ? 'Kebal Ustad, rawan Biksu.' : 'Rawan doa Ustad.'}` : '';
   }
 
   toggleMute() { this.audio.unlock(); this.audio.setMuted(!this.audio.muted); this.paintMute(); this.audio.click(); }
@@ -107,7 +146,11 @@ export class UI {
   }
   label(g) { this.addFloat(g, `${flag(g.def.country)} ${g.def.name} [${g.def.country}]`, 'tag', 5); }
   shrug(g, text) { this.addFloat(g, text, 'shrug', 1.1, 46); }
-  guards(g) { $('biksu').hidden = false; this.ustad(g.ustad); }
+  guards(g) {
+    $('biksu').hidden = !g.biksu;
+    $('biksu').textContent = g.offense ? 'Biksu [SEA]' : 'Biksu [SEA - Tarik Garis]';
+    this.ustad(g.ustad);
+  }
   floats(game, dt) {
     this.floating = this.floating.filter((f) => {
       f.age += dt;
@@ -122,7 +165,8 @@ export class UI {
 
   // ---------- Dipanggil oleh Game ----------
   selection(g) {
-    for (const t of UNIT_ORDER) { this.cards[t]?.classList.toggle('on', g.selected === t); this.cards[t]?.setAttribute('aria-pressed', g.selected === t); }
+    for (const t in this.cards) { this.cards[t].classList.toggle('on', g.selected === t); this.cards[t].setAttribute('aria-pressed', g.selected === t); }
+    this.showRole(g.selected);
     $('shovel').classList.toggle('on', g.shovel);
     $('shovel').setAttribute('aria-pressed', g.shovel);
   }
@@ -135,6 +179,10 @@ export class UI {
     this.hintTimer = setTimeout(() => $('hint').classList.remove('show'), 1400);
   }
   hud(g, bump) {
+    if (g.offense) {
+      if (bump) $('energy').animate([{ transform: 'scale(1.14)' }, { transform: 'none' }], { duration: 220 });
+      return this.tick(g);
+    }
     $('wave').textContent = g.wave < 0 ? 'Persiapan' : `Wave ${g.wave + 1} dari ${WAVES.length}`;
     $('fill').style.width = `${(g.killed / g.total) * 100}%`;
     $('bar').setAttribute('aria-valuenow', Math.round((g.killed / g.total) * 100));
@@ -142,12 +190,18 @@ export class UI {
     this.tick(g);
   }
   tick(g) {
-    if (g.energy !== this.lastEnergy) { this.lastEnergy = g.energy; $('amount').textContent = g.energy; }
-    for (const t of UNIT_ORDER) {
+    const energy = Math.floor(g.energy), defs = g.offense ? SUMMONS : UNITS;
+    if (energy !== this.lastEnergy) { this.lastEnergy = energy; $('amount').textContent = energy; }
+    for (const t of this.deck()) {
       const c = this.cards[t];
-      c.classList.toggle('poor', g.energy < UNITS[t].cost);
-      c.lastElementChild.style.transform = `scaleY(${g.cooldowns[t] / UNITS[t].cooldown})`;
+      c.classList.toggle('poor', g.energy < defs[t].cost);
+      c.lastElementChild.style.transform = `scaleY(${g.cooldowns[t] / defs[t].cooldown})`;
     }
+    if (!g.offense) return;
+    // teks hanya ditulis saat berubah agar tidak memicu tata letak tiap bingkai
+    const { seal, fog } = g.offense, line = `Segel Raja Hantu ${Math.ceil(seal.hp)}/${seal.max}`, mist = `Kabut malam: ${Math.ceil(fog)}`;
+    if (line !== this.lastSeal) { this.lastSeal = line; $('wave').textContent = line; $('fill').style.width = `${(seal.hp / seal.max) * 100}%`; $('bar').setAttribute('aria-valuenow', Math.round((seal.hp / seal.max) * 100)); }
+    if (mist !== this.lastMist) { this.lastMist = mist; $('fog').textContent = mist; }
   }
   // Notifikasi mengantre supaya pesan wave dan pesan Ustad tidak saling menimpa.
   notice(title, sub, urgent = false) {
@@ -163,20 +217,36 @@ export class UI {
     n.classList.toggle('urgent', next[2]);
     void n.offsetWidth; n.classList.add('show');
   }
-  reset() { this.floating.splice(0).forEach((f) => f.el.remove()); this.notices.length = 0; this.showNotice(); $('ustad').hidden = $('biksu').hidden = true; }
+  reset(offense) {
+    this.lastEnergy = this.lastSeal = this.lastMist = null;
+    $('hud').classList.toggle('offense', offense);
+    $('cards').hidden = $('shovel').hidden = offense; $('summons').hidden = $('fog').hidden = !offense;
+    $('energy').title = offense ? 'Energi Mistis' : 'Energi Melati';
+    $('bar').setAttribute('aria-label', offense ? 'Kekuatan segel' : 'Hantu diusir');
+    this.floating.splice(0).forEach((f) => f.el.remove()); this.notices.length = 0; this.showNotice(); $('ustad').hidden = $('biksu').hidden = true;
+  }
   ustad(u) {
     const el = $('ustad'), next = USTAD.levels[u.level];
     el.hidden = false;
     // sejak Biksu hadir, badge menonjolkan pembagian tugas kedua penjaga
+    if (this.game.offense) { el.textContent = `Ustad Lv. ${u.level} [ID]`; el.title = 'Mendoakan hantu lokal'; return; }
     el.textContent = this.game.biksu ? `Ustad Lv. ${u.level} [Lokal]` : `Ustad Lv. ${u.level} | Hantu Didoakan: ${u.prayedCount}`;
     el.title = `${u.prayedCount} hantu didoakan. ${next ? `Level ${u.level + 1} setelah ${next.need} hantu` : 'Level tertinggi'}`;
     el.animate([{ transform: 'scale(1.1)' }, { transform: 'none' }], { duration: 260 });
   }
   paused(p) { $('paused').hidden = !p; }
   end(won, g) {
+    const o = g.offense;
+    $('next').hidden = !(o && won && o.index < STAGES.length - 1);
+    if (o) {
+      $('endTitle').textContent = won ? 'Raja Hantu bebas!' : 'Energi Mistis habis';
+      $('endText').textContent = won ? `Segel pecah setelah ${o.sent} hantu dikirim. Halaman Pak Ustad kini milik kalian.` : `Segel masih tersisa ${Math.ceil(o.seal.hp)} dari ${o.seal.max}. Coba jalur lain, atau pancing Biksu dengan hantu murah.`;
+    } else this.endClassic(won, g);
+    $('end').classList.toggle('lost', !won);
+    setTimeout(() => { if (g.state === 'won' || g.state === 'lost') $('end').hidden = false; }, o && won ? 200 : 900);
+  }
+  endClassic(won, g) {
     $('endTitle').textContent = won ? 'Subuh telah tiba' : 'Rumah kemasukan hantu';
     $('endText').textContent = won ? `Kampung aman. ${g.killed} hantu berhasil diusir malam ini, ${g.ustad?.prayedCount ?? 0} di antaranya didoakan Ustad.` : `Kamu mengusir ${g.killed} dari ${g.total} hantu. Coba susun pertahanan yang lain.`;
-    $('end').classList.toggle('lost', !won);
-    setTimeout(() => { if (g.state !== 'playing') $('end').hidden = false; }, 900);
   }
 }

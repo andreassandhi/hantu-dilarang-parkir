@@ -15,7 +15,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 #energy { width: 84px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 #energy svg { width: 42px; }
 #amount { font-size: 25px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
-#cards { display: flex; gap: 6px; }
+.cards { display: flex; gap: 6px; }
 .card { position: relative; width: 92px; padding: 5px 5px 4px; display: flex; flex-direction: column; align-items: center; overflow: hidden; transition: transform .12s; }
 .card img { width: 58px; height: 58px; background: var(--ink); border-radius: 50%; pointer-events: none; }
 .card .name { font-size: 13px; font-weight: 800; line-height: 1.05; margin-top: 4px; white-space: nowrap; letter-spacing: -.2px; }
@@ -60,7 +60,7 @@ h2 { font-size: 34px; line-height: 1.1; }
 #end.lost { background: #2a0a08a0; }
 
 @media (max-width: 900px), (max-height: 520px) {
-  #top { gap: 4px; } #cards { gap: 3px; }
+  #top { gap: 4px; } .cards { gap: 3px; }
   #energy { width: 58px; } #energy svg { width: 28px; } #amount { font-size: 19px; }
   .card { width: 58px; padding: 4px 2px 3px; border-width: 2px; } .card img { width: 38px; height: 38px; }
   .card .name { display: none; } .card .cost { font-size: 15px; }
@@ -70,7 +70,7 @@ h2 { font-size: 34px; line-height: 1.1; }
   .label { padding: 18px 20px; } .label p { margin: 8px 0; font-size: 16px; } .label ul { font-size: 14px; } .big { margin-top: 12px; }
 }
 @media (max-width: 620px) {
-  #top { justify-content: space-between; } #cards { flex: 1; } .card { flex: 1; width: auto; min-width: 0; }
+  #top { justify-content: space-between; } .cards { flex: 1; } .card { flex: 1; width: auto; min-width: 0; }
   #energy { width: 50px; } #shovel { width: 44px; }
   #progress { top: 92px; }
 }
@@ -100,3 +100,44 @@ h2 { font-size: 34px; line-height: 1.1; }
 .columns li span { display: block; font-size: 15px; }
 .link { display: block; margin: 14px auto 0; padding: 6px 12px; background: none; border: 0; color: var(--ink); font-weight: 800; text-decoration: underline; }
 @media (max-width: 620px) { #notice.urgent { top: 160px; } .columns { grid-template-columns: 1fr; gap: 14px; } .columns li img { width: 46px; height: 46px; } .shrug { font-size: 17px; } .tag { font-size: 12px; } }
+
+/* ---------- Pilihan mode ---------- */
+#menu .label.wide { width: min(860px, 100%); }
+#modes { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin: 20px 0 18px; }
+#modes section { display: flex; flex-direction: column; align-items: center; }
+#modes section + section { border-left: 2px solid #a8321f55; padding-left: 28px; }
+#modes h2 { font-size: 27px; } #modes h3 { margin: 2px 0 0; font-size: 16px; font-weight: 800; }
+#modes p { margin: 8px 0 14px; font-size: 17px; text-wrap: pretty; }
+#modes .big { margin-top: auto; }
+#stages { display: grid; gap: 6px; width: 100%; margin-top: auto; }
+.stage { display: flex; flex-direction: column; padding: 6px 14px; text-align: left; line-height: 1.2; background: #3b2366; color: var(--paper); border: 0; border-radius: 6px; }
+.stage:hover { background: #54338f; }
+.stage b { font-size: 17px; font-weight: 800; } .stage span { font-size: 15px; }
+
+/* ---------- Mode Penyerang: kartu di bawah, tombol alat di kiri atas ---------- */
+#energy .aura, .offense #energy svg:not(.aura) { display: none; }
+.offense #energy .aura { display: block; }
+.offense #top { position: absolute; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); justify-content: center; }
+.offense #tools { right: auto; bottom: auto; left: max(12px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); justify-content: flex-start; max-width: calc(100% - 260px); }
+.offense #energy, .offense .card { border-color: #5b34a0; box-shadow: inset 0 0 0 2px var(--paper), inset 0 0 0 3px #5b34a0, 0 4px 10px #0008; }
+.offense .card.on { transform: translateY(-6px); border-color: var(--gold); }
+.offense #fill { background: #58e0a0; } .offense #bar i { display: none; }
+.offense #hint { top: auto; left: 50%; bottom: 168px; transform: translateX(-50%); white-space: nowrap; }
+.offense #notice { top: 22%; }
+#role { position: absolute; left: 0; right: 0; bottom: 136px; margin: 0 auto; padding: 0 12px; text-align: center; font-weight: 800; text-shadow: 0 0 3px #000, 0 1px 5px #000; }
+.origin { position: absolute; top: 5px; right: 5px; padding: 1px 5px; font: 800 12px/1.3 'Alegreya Sans', sans-serif; border-radius: 3px; color: #fff; background: #17633f; }
+.origin.SEA { background: #9a4a08; }
+#fog { padding: 3px 10px; white-space: nowrap; background: #2c1a52e6; border: 1px solid #a987e8; border-radius: 4px; color: #e6d9ff; font-variant-numeric: tabular-nums; }
+.offense #guards { flex-direction: column; align-items: flex-end; }
+@media (max-width: 900px), (max-height: 520px) {
+  #role { bottom: 82px; font-size: 14px; } .offense #hint { bottom: 106px; }
+  .origin { top: 2px; right: 2px; padding: 0 3px; font-size: 10px; }
+  .offense #tools { max-width: calc(100% - 170px); } .offense #tools button { min-height: 32px; padding: 2px 8px; font-size: 13px; }
+  #modes { gap: 16px; margin: 10px 0; } #modes section + section { padding-left: 16px; } #modes h2 { font-size: 21px; } #modes p { font-size: 15px; margin: 4px 0 8px; }
+}
+@media (max-width: 620px) {
+  #modes { grid-template-columns: 1fr; } #modes section + section { border-left: 0; border-top: 2px solid #a8321f55; padding: 12px 0 0; }
+  .offense #progress { top: 12px; }
+  .cards { min-width: 0; } .offense #top { left: 6px; right: 6px; gap: 3px; } .offense .cards { gap: 2px; } .offense #energy { width: 46px; flex: none; }
+  .offense .card img { width: 32px; height: 32px; }
+}
