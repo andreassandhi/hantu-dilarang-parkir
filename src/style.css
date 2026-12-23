@@ -142,7 +142,7 @@ h2 { font-size: 34px; line-height: 1.1; }
   .offense .card img { width: 32px; height: 32px; }
 }
 
-/* ---------- 1v1 online ---------- */
+/* ---------- Online ---------- */
 .big:disabled { background: #8d8470; cursor: default; }
 .big.dark { background: #3b2366; } .big.dark:hover:not(:disabled) { background: #54338f; } .big.dark:disabled { background: #8d8470; }
 #lobby small { display: block; margin-top: 4px; font-size: 15px; }
@@ -161,10 +161,48 @@ h2 { font-size: 34px; line-height: 1.1; }
 #rematch:empty, #pauseText:empty { display: none; } #rematch { font-weight: 800; }
 #clock { position: absolute; left: 50%; top: max(12px, env(safe-area-inset-top)); transform: translateX(-50%); padding: 2px 16px; background: #0b1424d9; border: 2px solid var(--gold); border-radius: 6px; font: 400 27px/1.3 'Kavoon', serif; white-space: nowrap; z-index: 1; font-variant-numeric: tabular-nums; }
 #clock.late { background: var(--red); }
-#hud.seal:not(.offense) #clock { top: 134px; }
+#hud.seal:not(.offense, .monk) #clock { top: 134px; }
 #hud.seal #fill { background: #58e0a0; } #hud.seal #bar i { display: none; }
 #hud.seal #guards { flex-direction: column; align-items: flex-end; }
 #ping { padding: 1px 8px; font-size: 14px; background: #0b1424c8; border-radius: 4px; }
 #link { position: fixed; left: 0; right: 0; top: 0; padding: 10px 16px; text-align: center; font-weight: 800; background: var(--red); z-index: 3; }
-@media (max-width: 900px), (max-height: 520px) { #clock { font-size: 20px; padding: 1px 10px; } #hud.seal:not(.offense) #clock { top: 90px; } }
+@media (max-width: 900px), (max-height: 520px) { #clock { font-size: 20px; padding: 1px 10px; } #hud.seal:not(.offense, .monk) #clock { top: 90px; } }
 @media (max-width: 760px) { #modes { grid-template-columns: 1fr; } #modes section + section { border-left: 0; border-top: 2px solid #a8321f55; padding: 12px 0 0; } .offense #clock { top: 134px; } }
+
+/* ---------- Main Ber-3 ---------- */
+@media (max-width: 1240px) { .offense #clock, .monk #clock { top: 58px; } }
+.pair { display: grid; gap: 6px; width: 100%; margin-top: auto; }
+#modePick { display: grid; gap: 8px; text-align: left; }
+#modePick label { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border: 2px solid #17233a55; border-radius: 6px; cursor: pointer; }
+#modePick label:has(:checked) { border-color: var(--red); background: #fffaf0; }
+#modePick input { width: 20px; height: 20px; flex: none; accent-color: var(--red); }
+#modePick b { display: block; font-size: 18px; font-weight: 800; }
+#seats { margin-top: 14px; text-align: left; }
+#seats li { display: flex; gap: 10px; justify-content: space-between; align-items: center; min-height: 38px; padding: 2px 0; border-top: 1px solid #17233a33; }
+#seats b { font-weight: 800; } #seats span { text-align: right; } #seats .good { color: #17633f; font-weight: 800; }
+.claim { padding: 5px 12px; background: #3b2366; color: var(--paper); border: 0; border-radius: 6px; font-weight: 800; line-height: 1.2; }
+.claim:hover { background: #54338f; }
+#race, #crew span { padding: 3px 10px; white-space: nowrap; background: #0b1424d9; border: 1px solid #eadfc388; border-radius: 4px; font-variant-numeric: tabular-nums; }
+#crew { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+#crew span { background: #7d1f12e6; } #crew .on { background: #123c2ce6; }
+#p2 { position: absolute; left: 0; top: 0; padding: 0 9px; font: 800 16px/1.4 'Alegreya Sans', sans-serif; background: var(--gold); color: var(--ink); border: 2px solid var(--ink); border-radius: 4px; will-change: transform; }
+#monk { position: absolute; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 10px; }
+#target { margin: 0; padding: 4px 16px; font-size: 18px; font-weight: 800; text-align: center; background: #0b1424d9; border: 1px solid #eadfc366; border-radius: 4px; }
+#target.locked { border-color: var(--gold); color: #ffe9a8; }
+#aura { position: relative; min-width: 230px; padding: 10px 26px 12px; display: flex; flex-direction: column; align-items: center; line-height: 1.15; overflow: hidden; background: #7a3a08; border: 3px solid var(--gold); border-radius: 6px; }
+#aura b { font: 400 24px 'Kavoon', serif; } #aura span { font-weight: 800; font-variant-numeric: tabular-nums; }
+#aura.poor { border-color: #9c8a66; } #aura.poor b { color: #d8c8a0; }
+#aura i { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: var(--gold); transform: scaleX(0); transform-origin: left; }
+.monk #tools { right: auto; bottom: auto; left: max(12px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); justify-content: flex-start; max-width: calc(100% - 260px); }
+.monk #hint { top: auto; left: 50%; bottom: 150px; transform: translateX(-50%); white-space: nowrap; }
+.monk #notice { top: 22%; }
+#link.soft { left: 50%; right: auto; top: 190px; width: max-content; max-width: calc(100% - 24px); transform: translateX(-50%); padding: 6px 16px; border-radius: 6px; pointer-events: none; }
+@media (max-width: 900px), (max-height: 520px) {
+  #link.soft { top: 128px; font-size: 14px; }
+  .monk #tools { max-width: calc(100% - 170px); } .monk #tools button { min-height: 32px; padding: 2px 8px; font-size: 13px; }
+  #race, #crew span { padding: 2px 6px; font-size: 13px; }
+  #aura { padding: 6px 18px 9px; } #aura b { font-size: 19px; } #target { font-size: 15px; } .monk #hint { bottom: 112px; }
+}
+@media (max-width: 620px) { .monk #progress { top: 12px; } #seats li { font-size: 15px; } }
+@media (max-width: 760px) { .offense #clock, .monk #clock { top: 134px; } #link.soft { top: 180px; } }
+@media (max-width: 620px) and (min-height: 600px) { #link.soft { top: auto; bottom: 200px; } }

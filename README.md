@@ -81,7 +81,25 @@ Biaya kartu, denah, dan tingkat kesulitan ada di `SUMMONS`, `OFFENSE`, dan `STAG
 - Jeda berlaku di kedua layar. Pindah tab juga menjeda pertandingan.
 - Bila sambungan putus, pertandingan menunggu 30 detik. Memuat ulang halaman Panglima tidak menghilangkan pertandingan; memuat ulang halaman Penjaga mengakhirinya.
 
-Simulasi berjalan di browser Penjaga (host) dan dikirim sekitar 11 kali per detik lewat WebRTC. Server PeerJS publik hanya dipakai untuk mempertemukan kedua pemain, jadi butuh internet. Jaringan kantor yang ketat bisa memblokirnya. Angka keseimbangannya ada di `DUEL` di `src/config.js`.
+## Main Ber-3 (online 2v1 atau 1v1v1)
+
+Pilih **Main Ber-3**, tentukan mode, lalu **Buat Room** dan kirim satu link ke kedua teman. Setelah tersambung, tiap teman memilih peran yang masih kosong.
+
+| Mode | P1 (host) | P2 | P3 |
+| --- | --- | --- | --- |
+| Co-op 2v1 | Penjaga | Biksu | Panglima Hantu (semua hantu, Energi Mistis +25%) |
+| 1v1v1 Rebutan Raja Hantu | Penjaga | Panglima Lokal (hantu ID) | Panglima Asia Tenggara (hantu SEA) |
+
+- **Biksu** hadir sejak awal. Tarik garis ke hantu SEA, dan tekan `Spasi` untuk **Aura Penenang**: hantu di jalur target dan jalur sebelahnya melambat 3 detik, jeda 12 detik. Tanpa target terkunci, aura mengikuti jalur hantu terdepan.
+- Di 1v1v1 tiap Panglima punya energi sendiri. Yang mendaratkan **serangan terakhir** ke segel menang. Penjaga menang bila waktu habis.
+- Pemain yang terputus tidak menghentikan permainan. Penjaga memegang Biksu selama P2 pergi, dan waktu ditahan bila tidak ada Panglima yang tersambung. Setelah 30 detik kursinya dibuka, dan siapa pun bisa masuk lewat link yang sama.
+- Kalau Penjaga yang terputus, tamu menunggu 30 detik karena simulasinya berjalan di sana.
+
+Host memeriksa setiap perintah menurut peran pengirimnya: `SUMMON_GHOST` hanya untuk Panglima, `SET_BIKSU_TARGET` dan `CAST_AURA` hanya untuk Biksu. Peran dan angkanya ada di `ROLES`, `MODES`, dan `AURA` di `src/config.js`.
+
+## Teknis online
+
+Simulasi berjalan di browser Penjaga (host) dan dikirim ke semua tamu sekitar 11 kali per detik lewat WebRTC. Server PeerJS publik hanya dipakai untuk mempertemukan para pemain, jadi butuh internet. Jaringan kantor yang ketat bisa memblokirnya. Angka keseimbangannya ada di `DUEL` di `src/config.js`.
 
 ## Struktur
 
@@ -95,9 +113,9 @@ src/models.js         model unit, hantu, dan lingkungan
 src/textures.js       tekstur PBR prosedural
 src/effects.js        partikel, kilatan, guncangan layar
 src/offenseMode.js    Mode Penyerang: AI pertahanan, segel, kiriman pemain
-src/duelMode.js       1v1: aturan di host, cermin halus di layar Panglima
-src/lobby.js          room, kesiapan, jeda bersama, putus sambung
-src/network.js        pembungkus PeerJS
+src/duelMode.js       online: aturan di host, cermin halus di layar tamu
+src/lobby.js          room, peran, kesiapan, jeda bersama, putus sambung
+src/network.js        pembungkus PeerJS, satu host dengan satu atau dua tamu
 src/audio.js          synthesizer Web Audio
 src/ui.js, style.css  tampilan HUD
 ```

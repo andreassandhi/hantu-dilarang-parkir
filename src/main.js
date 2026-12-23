@@ -13,7 +13,7 @@ function boot() {
     const game = new Game(document.getElementById('scene'), audio, ui);
     ui.build(game, renderThumbnails());
     const params = new URLSearchParams(location.search), room = cleanCode(params.get('room'));
-    if (room) ui.lobby.open(room); // link undangan langsung bergabung sebagai Panglima
+    if (room) ui.lobby.open('duel', room); // link undangan langsung bergabung, mode mengikuti room
     // ?debug membuka akses konsol untuk pengujian, misalnya __game.spawnGhost('genderuwo', 2)
     if (params.has('debug')) window.__game = game;
   } catch (err) {

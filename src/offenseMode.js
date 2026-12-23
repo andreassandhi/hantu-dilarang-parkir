@@ -7,7 +7,7 @@ import { ROWS, COLS, UNITS, GHOSTS, SUMMONS, SUMMON_ORDER, OFFENSE, STAGES, SPAW
 
 const { sin, cos, min, max, random, PI } = Math;
 const LETTERS = { M: 'melati', B: 'bambu', K: 'kendi', W: 'bawang', P: 'petasan' };
-export const CHEAPEST = min(...SUMMON_ORDER.map((t) => SUMMONS[t].cost));
+const CHEAPEST = min(...SUMMON_ORDER.map((t) => SUMMONS[t].cost));
 const NIGHT = { sky: 0x120b24, hemi: 0x8a80d8, hemiPower: 1.55, moon: 0xa9a4ff, moonPower: 1.8 };
 const VIOLET = 0xa65cff, SEAL_LIGHT = 0x7dffb0;
 const BREAK_AT = 1.2, FINALE = 4.8;
@@ -40,6 +40,7 @@ export class OffenseMode {
   }
 
   get role() { return 'solo'; }
+  get monk() { return false; } // apakah pemain ini yang menarik garis Biksu
   intro() { return [`Stage ${this.index + 1}: ${this.stage.name}`, 'Pilih kartu hantu, lalu klik lingkaran ungu di sisi kanan']; }
 
   // ---------- Suasana ----------

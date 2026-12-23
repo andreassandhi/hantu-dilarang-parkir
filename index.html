@@ -15,7 +15,7 @@
   <p id="loading" role="status">Menyalakan lentera...</p>
 
   <div id="hud" hidden>
-    <div id="floats" aria-hidden="true"></div>
+    <div id="floats" aria-hidden="true"><b id="p2" hidden>P2</b></div>
     <div id="top">
       <div id="energy" title="Energi Melati"><svg viewBox="-12 -12 24 24" aria-hidden="true"><g fill="#f6efdc" stroke="#23314a" stroke-width=".8"><ellipse cy="-6" rx="3.6" ry="5.4"/><ellipse cy="-6" rx="3.6" ry="5.4" transform="rotate(72)"/><ellipse cy="-6" rx="3.6" ry="5.4" transform="rotate(144)"/><ellipse cy="-6" rx="3.6" ry="5.4" transform="rotate(216)"/><ellipse cy="-6" rx="3.6" ry="5.4" transform="rotate(288)"/></g><circle r="2.8" fill="#e8a02c"/></svg><svg class="aura" viewBox="-12 -12 24 24" aria-hidden="true"><path d="M3-10.500A10.500 10.500 0 1 0 10.500 3 8.500 8.500 0 0 1 3-10.500z" fill="#7a3fc4" stroke="#23314a" stroke-width=".8"/><circle cx="5" cy="-4" r="1.500" fill="#e8a02c"/></svg><b id="amount">150</b></div>
       <div id="cards" class="cards" role="group" aria-label="Unit pertahanan"></div>
@@ -23,7 +23,8 @@
       <button id="shovel" type="button" title="Sekop: hapus unit (S)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2h6v2.4h-1.8V12H16v4.5c0 3-2 4.8-4 5.5-2-.7-4-2.5-4-5.5V12h2.800V4.400H9z" fill="currentColor"/></svg><span>Sekop</span></button>
     </div>
     <p id="role"></p>
-    <div id="progress"><span id="wave">Persiapan</span><div id="bar" role="progressbar" aria-label="Hantu diusir" aria-valuemin="0" aria-valuemax="100"><div id="fill"></div></div><div id="guards"><div id="ustad" hidden></div><div id="biksu" hidden>Biksu [SEA - Tarik Garis]</div><div id="fog" hidden></div><div id="ping" hidden>Ping ...</div></div></div>
+    <div id="monk" hidden><p id="target" role="status" hidden></p><button id="aura" type="button" title="Perlambat hantu di jalur target (Spasi)"><b>Aura Penenang</b><span id="auraTime">Spasi</span><i id="auraCool"></i></button></div>
+    <div id="progress"><span id="wave">Persiapan</span><div id="bar" role="progressbar" aria-label="Hantu diusir" aria-valuemin="0" aria-valuemax="100"><div id="fill"></div></div><div id="guards"><div id="ustad" hidden></div><div id="biksu" hidden>Biksu [SEA - Tarik Garis]</div><div id="fog" hidden></div><div id="race" hidden></div><div id="crew" hidden><span></span><span></span></div><div id="ping" hidden>Ping ...</div></div></div>
     <div id="clock" role="timer" aria-label="Sisa waktu" hidden></div>
     <p id="hint" role="status"></p>
     <div id="notice" aria-live="polite"><strong id="noticeTitle"></strong><span id="noticeSub"></span></div>
@@ -51,9 +52,10 @@
           <div id="stages"></div>
         </section>
         <section>
-          <h2>Main Ber-2</h2><h3>Lawan teman, online 1v1</h3>
-          <p>Satu orang menjaga segel, satu orang memimpin pasukan hantu. Cukup kirim link undangan ke temanmu.</p>
-          <button id="duel" class="big" type="button">Main Ber-2</button>
+          <h2>Main Online</h2><h3>Lawan teman lewat link undangan</h3>
+          <p>Jaga segel atau pimpin pasukan hantu. Bertiga, temanmu bisa menjadi Biksu atau Panglima kedua.</p>
+          <div class="pair"><button id="duel" class="stage" type="button"><b>Main Ber-2</b><span>Online 1v1</span></button>
+          <button id="trio" class="stage" type="button"><b>Main Ber-3</b><span>Online 2v1 atau 1v1v1</span></button></div>
         </section>
       </div>
       <ul>
@@ -65,21 +67,26 @@
   </section>
   <section id="lobby" class="screen" hidden>
     <div class="label">
-      <h2>Main Ber-2</h2>
+      <h2 id="lobbyTitle">Main Ber-2</h2>
       <div id="choose">
-        <p>Penjaga membuat room, lalu mengundang Panglima Hantu.</p>
+        <p id="hostHint"></p>
+        <form id="modePick" hidden>
+          <label><input type="radio" name="mode" value="coop" checked><span><b>Co-op 2v1</b>Penjaga dan Biksu melawan satu Panglima Hantu</span></label>
+          <label><input type="radio" name="mode" value="race"><span><b>1v1v1 Rebutan Raja Hantu</b>Panglima Lokal dan Asia Tenggara berebut serangan terakhir ke segel</span></label>
+        </form>
         <button id="makeRoom" class="big" type="button">Buat Room</button>
         <small>Kamu jadi Penjaga</small>
         <form id="joinForm">
           <label for="codeInput">Punya kode room?</label>
           <div><input id="codeInput" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="5" placeholder="Kode"><button class="big dark" type="submit">Gabung</button></div>
-          <small>Kamu jadi Panglima Hantu</small>
+          <small id="joinAs"></small>
         </form>
       </div>
       <div id="room" hidden>
         <h3 id="roleName"></h3><p id="roleInfo"></p>
         <span>Kode room</span><b id="roomCode"></b>
         <div id="invite"><button id="copyLink" class="big dark" type="button">Salin Link Undangan</button><input id="linkBox" readonly aria-label="Link undangan" hidden></div>
+        <ul id="seats" hidden></ul>
         <button id="ready" class="big" type="button" disabled>Siap!</button>
       </div>
       <p id="lobbyStatus" role="status"></p>

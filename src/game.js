@@ -65,8 +65,12 @@ export class Game {
     requestAnimationFrame(this.frame);
   }
 
-  // Pemain ini memegang hantu (Mode Penyerang atau Panglima 1v1).
-  get attacking() { return !!this.offense && this.offense.role !== 'host'; }
+  // Pemain ini memegang hantu (Mode Penyerang atau Panglima online).
+  get attacking() { return !!this.offense && this.offense.role !== 'host' && this.offense.part !== 'biksu'; }
+  // Pemain ini yang menarik garis Biksu.
+  get leadsBiksu() { return !this.offense || this.offense.monk; }
+  // Kartu atau tombol peran ini ada di bawah layar.
+  get deckBelow() { return !!this.offense && this.offense.role !== 'host'; }
   // Layar ini hanya mencerminkan simulasi host, tidak menentukan hasil apa pun.
   get replica() { return this.offense?.role === 'guest'; }
   emit(...event) { this.offense?.record?.(event); }
@@ -165,7 +169,7 @@ export class Game {
     for (const x of [-12.2, 10]) for (const z of [-5.6, 5.6]) pts.push(new THREE.Vector3(x, 0, z));
     pts.push(new THREE.Vector3(-6, 2.2, -5), new THREE.Vector3(9, 2.6, -5));
     // sisakan ruang untuk kartu: di atas saat menjaga, di bawah saat menyerang
-    const dir = this.replica ? RAID_DIR : VIEW_DIR, side = this.attacking;
+    const dir = this.replica && this.attacking ? RAID_DIR : VIEW_DIR, side = this.deckBelow;
     this.controls.target.set(-1.2, 0, side ? 1.7 : 0.2);
     const deck = (2 * min(150, innerHeight * 0.24)) / innerHeight;
     const topRoom = side ? 0.86 : 1 - deck, floor = side ? deck - 1 : -0.95;
@@ -183,8 +187,8 @@ export class Game {
 
   resetCamera() {
     const c = this.controls;
-    c.target.set(-1.2, 0, this.attacking ? 1.7 : 0.2);
-    this.camera.position.copy(c.target).addScaledVector(this.replica ? RAID_DIR : VIEW_DIR, this.fitDistance);
+    c.target.set(-1.2, 0, this.deckBelow ? 1.7 : 0.2);
+    this.camera.position.copy(c.target).addScaledVector(this.replica && this.attacking ? RAID_DIR : VIEW_DIR, this.fitDistance);
     c.saveState();
     c.reset(); // juga menghapus sisa inersia damping
   }
@@ -262,7 +266,7 @@ export class Game {
     // Tarik garis dari Biksu. Fase capture berjalan sebelum OrbitControls, sehingga
     // orbit bisa dimatikan dulu, juga saat Mode Kamera Bebas memakai klik kiri.
     el.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0 || active.size || this.drag || !this.biksu || this.attacking || this.state !== 'playing' || this.paused) return;
+      if (e.button !== 0 || active.size || this.drag || !this.biksu || !this.leadsBiksu || this.state !== 'playing' || this.paused) return;
       aim(e);
       if (this.pickOrb() || !this.pickBiksu()) return;
       this.drag = { id: e.pointerId, ndc: ndc.clone(), target: null };
@@ -272,7 +276,7 @@ export class Game {
       el.style.cursor = 'grabbing';
       this.audio.click();
     }, { capture: true });
-    this.pickBiksu = () => !!this.biksu && !this.attacking && ray.intersectObject(this.biksu.obj.userData.parts.hit, false).length > 0;
+    this.pickBiksu = () => !!this.biksu && this.leadsBiksu && ray.intersectObject(this.biksu.obj.userData.parts.hit, false).length > 0;
     this.aimDrag = () => { ray.setFromCamera(this.drag.ndc, this.camera); return ray.ray; };
 
     el.addEventListener('pointerdown', (e) => {
@@ -322,6 +326,7 @@ export class Game {
     const tile = this.pickTile();
     if (!tile) return;
     if (this.attacking) return this.offense.send(tile);
+    if (this.replica) return; // Biksu tidak menanam
     if (this.shovel) return this.dig(tile);
     if (this.selected) this.plant(tile);
   }
@@ -339,7 +344,7 @@ export class Game {
     this.hooks.selection(this);
   }
   toggleShovel() {
-    if (this.attacking || this.state !== 'playing' || this.paused) return;
+    if (this.deckBelow || this.state !== 'playing' || this.paused) return;
     this.audio.click();
     this.shovel = !this.shovel; this.selected = null;
     this.hooks.selection(this);
@@ -359,17 +364,18 @@ export class Game {
   }
 
   // stage: null untuk mode klasik, angka untuk stage Mode Penyerang,
-  // atau { duel: 'host' | 'guest', link } untuk 1v1
+  // atau { duel: 'host' | peran tamu, mode, link } untuk permainan online
   start(stage = null) {
-    const role = this.offense?.role, moved = this.offense?.finale > 0; // sinematik menggeser kamera
+    const seat = () => this.offense && `${this.offense.role} ${this.offense.part}`;
+    const old = seat(), moved = this.offense?.finale > 0; // sinematik menggeser kamera
     this.cleanup();
     this.resetState();
     this.state = 'playing'; this.paused = false;
     // tiap mode mendaftarkan diri ke this.offense
-    if (stage?.duel) new (stage.duel === 'host' ? DuelHost : DuelGuest)(this, stage.link);
+    if (stage?.duel) new (stage.duel === 'host' ? DuelHost : DuelGuest)(this, stage.link, stage.mode, stage.duel);
     else if (stage !== null) new OffenseMode(this, stage);
     this.hooks.reset(this);
-    if (moved || role !== this.offense?.role) { this.computeFit(); this.resetCamera(); }
+    if (moved || old !== seat()) { this.computeFit(); this.resetCamera(); }
     if (this.offense) {
       this.hooks.selection(this);
       this.hooks.hud(this);
@@ -402,14 +408,14 @@ export class Game {
     this.fx.clear();
   }
 
-  // Di 1v1 jeda harus disepakati kedua layar: `agreed` berarti sudah disahkan host.
+  // Saat online jeda harus disepakati semua layar: `agreed` berarti sudah disahkan host.
   setPaused(p, agreed = false) {
     if (this.state !== 'playing') return;
     if (this.offense?.link && !agreed) return this.offense.link.askPause(p);
     this.endDrag(false); this.paused = p; this.hooks.paused(p);
   }
 
-  // Pertandingan 1v1 berhenti tanpa pemenang karena lawan pergi.
+  // Pertandingan online berhenti tanpa pemenang karena lawan pergi.
   abandon() { this.endDrag(false); this.state = 'lost'; this.paused = false; this.clearSelection(); }
 
   finish(won) {
@@ -499,17 +505,19 @@ export class Game {
 
   ghostVoice(type) { if (type === 'banaspati') this.audio.sizzle(); else if (type === 'lampor') this.audio.creak(); }
 
-  hurtUnit(u, amount) {
-    if (u.isSeal) return this.offense.hurtSeal(amount);
+  // by: hantu yang menyerang
+  hurtUnit(u, amount, by) {
+    if (u.isSeal) return this.offense.hurtSeal(amount, true, by);
     if (this.replica) return;
     u.hp -= amount;
-    if (u.hp <= 0 && !u.dead) this.loseUnit(u);
+    if (u.hp <= 0 && !u.dead) this.loseUnit(u, by);
   }
 
-  loseUnit(u) {
-    this.emit('lost', u.id);
+  // by: hantu yang menghancurkan; di layar tamu berupa nama peran pemiliknya
+  loseUnit(u, by) {
+    this.emit('lost', u.id, !this.replica && by && this.offense?.owner?.(by));
     this.removeUnit(u);
-    this.offense?.unitLost(u);
+    this.offense?.unitLost(u, false, by);
     this.fx.dust(v1.set(u.x, 0.5, u.z), 12);
     this.audio.dig();
   }
@@ -578,7 +586,7 @@ export class Game {
 
   addPrayed() {
     const u = this.ustad;
-    if (!u || this.attacking) return; // level Ustad lawan ditentukan stage atau host
+    if (!u || this.deckBelow) return; // level Ustad lawan ditentukan stage atau host
     u.prayedCount++;
     const next = u.level < (this.offense?.stage.ustadMax ?? USTAD.levels.length) && USTAD.levels[u.level];
     if (next && u.prayedCount >= next.need) {
@@ -754,7 +762,7 @@ export class Game {
       halo.color.copy(core.emissive); halo.opacity = ok ? 0.4 : 0.15;
       if (ok) this.placeRing(this.aimRing, best, 5, 1.12);
     }
-    if (this.attacking) this.offense.drawBeam(this.beam, this.time);
+    if (!this.leadsBiksu) this.offense.drawBeam(this.beam, this.time);
     const t = this.biksu?.target;
     this.lockRing.visible = !!t && !t.dying && !t.gone;
     if (this.lockRing.visible) this.placeRing(this.lockRing, t, 3, 0.92);
@@ -773,7 +781,8 @@ export class Game {
     if (!d) return;
     if (commit) {
       this.updateDrag();
-      if (d.target && !this.lockTarget(d.target)) { this.audio.deny(); this.hooks.shrug(d.target, 'Itu urusan Ustad!'); }
+      if (d.target && this.lockTarget(d.target)) this.offense?.aimed?.(d.target);
+      else if (d.target) { this.audio.deny(); this.hooks.shrug(d.target, 'Itu urusan Ustad!'); }
     }
     this.drag = null;
     this.controls.enabled = true;
@@ -796,7 +805,7 @@ export class Game {
     parts.staff.rotation.x = 1.0 - ready * 0.1 + c * 0.55;
     parts.head.rotation.x = 0.13 + sin(t * 1.4 - 0.5) * 0.05 - ready * 0.12;
     parts.body.rotation.x = c * 0.1; parts.body.position.y = breathe * 0.01;
-    const waiting = !this.attacking && !b.target && !this.drag && this.ghosts.some((g) => !g.dying && g.def.origin === 'SEA' && g.x < FIRE_X);
+    const waiting = this.leadsBiksu && !b.target && !this.drag && this.ghosts.some((g) => !g.dying && g.def.origin === 'SEA' && g.x < FIRE_X);
     const call = waiting ? 0.5 + 0.5 * sin(t * 6) : 0; // aura berkedip mengajak pemain menarik garis
     parts.aura.scale.setScalar(BIKSU.aura * k * (1 + b.surge * 0.35 + call * 0.12 + sin(t * 1.6) * 0.03) + 0.01);
     parts.aura.rotation.y -= dt * (b.target ? 1.3 : 0.35);
@@ -839,7 +848,7 @@ export class Game {
     if (this.offense) this.offense.update(dt);
     else this.updateWaves(dt);
     if (this.state !== 'playing') return; // pertandingan bisa berakhir di langkah ini
-    if (!this.attacking) this.skyTimer -= dt;
+    if (!this.deckBelow) this.skyTimer -= dt;
     if (this.skyTimer <= 0) { this.skyTimer = this.offense?.stage.sky ?? SKY_ORB_INTERVAL; this.dropOrb(colToX(Math.floor(Math.random() * 7)), rowToZ(Math.floor(Math.random() * ROWS)), 8); }
     if (this.ustad) this.updateUstad(dt);
     if (this.biksu) this.updateBiksu(dt);
@@ -895,7 +904,7 @@ export class Game {
       parts.petal.emissiveIntensity = 0.3 + charge * (0.7 + 0.35 * sin(t * 12)) + u.pulse * 1.4;
       parts.blooms.forEach((b, i) => b.scale.setScalar(1 + 0.04 * sin(t * 2 + i) + charge * 0.1 + u.pulse * 0.2));
       parts.plant.rotation.z = sin(t * 1.3) * 0.05;
-      if (u.timer <= 0) { u.timer = def.interval; u.pulse = 1; this.attacking ? this.offense.harvest() : this.dropOrb(u.x + 0.55, u.z + 0.45, 1.4); }
+      if (u.timer <= 0) { u.timer = def.interval; u.pulse = 1; this.deckBelow ? this.offense.harvest() : this.dropOrb(u.x + 0.55, u.z + 0.45, 1.4); }
     } else if (u.type === 'bambu' || u.type === 'kendi') {
       const r = u.recoil * u.recoil;
       if (u.type === 'bambu') {
@@ -1034,9 +1043,9 @@ export class Game {
       for (const u of this.units) {
         if (u.dead || u.type === 'petasan' || Math.hypot(u.x - g.x, u.z - g.z) > def.heat) continue;
         if (Math.random() < dt * 2) u.flash = 1;
-        this.hurtUnit(u, def.burn * dt);
+        this.hurtUnit(u, def.burn * dt, g);
       }
-      if (g.breach && target) this.offense.hurtSeal(def.burn * dt, false);
+      if (g.breach && target) this.offense.hurtSeal(def.burn * dt, false, g);
     } else if (g.type === 'lampor') {
       const w = g.phase * 1.3;
       obj.position.y = 0.12 + sin(w) * 0.12;
@@ -1152,7 +1161,7 @@ export class Game {
     if (target && !target.dead) {
       this.audio.chew();
       if (Math.random() < dt * 5) target.flash = 1;
-      this.hurtUnit(target, def.dps * rate * dt);
+      this.hurtUnit(target, def.dps * rate * dt, g);
       if (g.breach) this.offense.face(g, target.x - g.x, target.z - g.z);
     } else if (g.breach) this.offense.walk(g, step);
     else g.x -= step;
@@ -1190,7 +1199,7 @@ export class Game {
   }
 
   updateHighlight() {
-    const h = this.hover, on = h && this.state === 'playing' && !this.paused && (!this.attacking || (this.selected && h.col === COLS - 1));
+    const h = this.hover, on = h && this.state === 'playing' && !this.paused && (!this.deckBelow || (this.selected && h.col === COLS - 1));
     this.highlight.visible = !!on;
     if (!on) return;
     const taken = !!this.grid[h.row][h.col];

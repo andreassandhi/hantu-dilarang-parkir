@@ -117,3 +117,25 @@ export const DUEL = {
   energy: 200, fog: 1500, regen: 8, seal: 500, speed: 1.2, fire: 1.3, ustad: 1, ustadMax: 2, sky: 11,
   biksu: { damage: 20, interval: 1, slow: 0.6 },
 };
+
+// ---------- Peran dan mode online ----------
+// Host selalu Penjaga. seats = peran tamu, rules menimpa angka DUEL.
+export const ROLES = {
+  host: { name: 'Penjaga', info: 'Tanam pertahanan dan jaga segel sampai waktu habis.' },
+  biksu: { name: 'Biksu', info: 'Tarik garis ke hantu Asia Tenggara, dan tekan Aura Penenang untuk memperlambat hantu.' },
+  ghost_all: { name: 'Panglima Hantu', info: 'Kirim hantu dari sisi kanan dan pecahkan Segel Raja Hantu sebelum waktu habis.' },
+  ghost_id: { name: 'Panglima Lokal', info: 'Kirim hantu Indonesia. Rebut serangan terakhir ke segel sebelum Panglima Asia Tenggara.' },
+  ghost_sea: { name: 'Panglima Asia Tenggara', info: 'Kirim hantu Asia Tenggara. Rebut serangan terakhir ke segel sebelum Panglima Lokal.' },
+};
+const all = SUMMON_ORDER, from = (origin) => all.filter((t) => GHOSTS[t].origin === origin);
+export const DECKS = { ghost_all: all, ghost_id: from('ID'), ghost_sea: from('SEA') };
+export const MODES = {
+  duel: { title: 'Main Ber-2', seats: ['ghost_all'], rules: {} },
+  // Panglima melawan dua orang, jadi Energi Mistisnya mengalir 25% lebih deras.
+  // Tanaman dan bola energi langit sedikit dipercepat agar tidak berat sebelah.
+  coop: { title: 'Main Ber-3: Co-op 2v1', seats: ['biksu', 'ghost_all'], rules: { regen: DUEL.regen * 1.25, fog: DUEL.fog * 1.25, biksuAt: 0, fire: 1.1, sky: 8 } },
+  // energy, fog, dan regen berlaku untuk masing-masing Panglima
+  race: { title: 'Main Ber-3: Rebutan Raja Hantu', seats: ['ghost_id', 'ghost_sea'], rules: { energy: 150, regen: 5, fog: 900 } },
+};
+// Aura Penenang milik Biksu: semua hantu di jalur target dan jalur sebelahnya melambat.
+export const AURA = { cooldown: 12, slow: 3, width: TILE * 1.3 };
