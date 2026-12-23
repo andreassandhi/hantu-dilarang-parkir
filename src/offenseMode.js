@@ -7,15 +7,15 @@ import { ROWS, COLS, UNITS, GHOSTS, SUMMONS, SUMMON_ORDER, OFFENSE, STAGES, SPAW
 
 const { sin, cos, min, max, random, PI } = Math;
 const LETTERS = { M: 'melati', B: 'bambu', K: 'kendi', W: 'bawang', P: 'petasan' };
-const CHEAPEST = min(...SUMMON_ORDER.map((t) => SUMMONS[t].cost));
+export const CHEAPEST = min(...SUMMON_ORDER.map((t) => SUMMONS[t].cost));
 const NIGHT = { sky: 0x120b24, hemi: 0x8a80d8, hemiPower: 1.55, moon: 0xa9a4ff, moonPower: 1.8 };
 const VIOLET = 0xa65cff, SEAL_LIGHT = 0x7dffb0;
 const BREAK_AT = 1.2, FINALE = 4.8;
 const v = new THREE.Vector3();
 
 export class OffenseMode {
-  constructor(game, index) {
-    this.game = game; this.index = index; this.stage = STAGES[index];
+  constructor(game, index, stage = STAGES[index]) {
+    this.game = game; this.index = index; this.stage = stage; this.speed = stage.speed || OFFENSE.speed;
     game.offense = this; // dipakai game selama pertahanan disusun di bawah ini
     this.fog = this.stage.fog; this.sent = 0; this.idle = 0; this.mist = 0;
     this.savings = 0; this.fallen = [];
@@ -38,6 +38,9 @@ export class OffenseMode {
       return ring;
     });
   }
+
+  get role() { return 'solo'; }
+  intro() { return [`Stage ${this.index + 1}: ${this.stage.name}`, 'Pilih kartu hantu, lalu klik lingkaran ungu di sisi kanan']; }
 
   // ---------- Suasana ----------
   darken() {
@@ -103,11 +106,15 @@ export class OffenseMode {
   }
 
   unitLost(u) {
-    const bonus = OFFENSE.loot[u.type], { game } = this;
-    game.energy += bonus;
+    const bonus = OFFENSE.loot[u.type];
+    this.game.energy += bonus;
     if (this.stage.rebuild && u.type !== 'melati' && u.type !== 'petasan') this.fallen.push({ type: u.type, col: u.col, row: u.row });
+    this.showLoot(u, `+${bonus}`);
+  }
+  showLoot(u, text) {
+    const { game } = this;
     game.fx.summon(v.set(u.x, 0.6, u.z));
-    game.hooks.shrug({ obj: { position: new THREE.Vector3(u.x, 0, u.z) }, def: { height: 1 } }, `+${bonus}`);
+    game.hooks.shrug({ obj: { position: new THREE.Vector3(u.x, 0, u.z) }, def: { height: 1 } }, text);
     game.hooks.hud(game, true);
   }
 
@@ -144,15 +151,22 @@ export class OffenseMode {
     if (!type) return;
     const problem = col !== COLS - 1 ? 'Klik petak paling kanan' : this.why(type);
     if (problem) { game.audio.deny(); return game.hooks.deny(type, problem); }
-    game.energy -= SUMMONS[type].cost;
-    game.cooldowns[type] = SUMMONS[type].cooldown;
-    this.sent++;
-    const g = game.spawnGhost(type, row);
-    game.fx.summon(v.set(g.x, 0.6, g.z), 26);
-    game.audio.summon();
+    this.dispatch(type, row);
     // kartu tetap terpilih agar mudah mengirim beruntun
     if (game.energy < SUMMONS[type].cost) game.clearSelection();
     game.hooks.hud(game);
+  }
+  dispatch(type, row) {
+    const { game } = this;
+    game.energy -= SUMMONS[type].cost;
+    game.cooldowns[type] = SUMMONS[type].cooldown;
+    this.sent++;
+    this.arrive(game.spawnGhost(type, row));
+  }
+  arrive(g) {
+    this.game.fx.summon(v.set(g.x, 0.6, g.z), 26);
+    this.game.audio.summon();
+    return g;
   }
 
   // ---------- Hantu yang sudah menembus halaman ----------
@@ -265,8 +279,9 @@ export class OffenseMode {
       game.fx.shake = max(game.fx.shake, 0.4 * (1 - r));
       game.fx.kingAura(v.set(s.x + up * 2.2, parts.king.position.y + 0.3, s.z));
     }
-    if (t >= FINALE) game.finish(true);
+    if (t >= FINALE) this.concluded();
   }
+  concluded() { this.game.finish(true); }
 
   dispose() {
     this.paint({ sky: this.day.sky, hemi: this.day.hemi, hemiPower: this.day.hemiPower, moon: this.day.moon, moonPower: this.day.moonPower });

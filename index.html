@@ -23,7 +23,8 @@
       <button id="shovel" type="button" title="Sekop: hapus unit (S)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2h6v2.4h-1.8V12H16v4.5c0 3-2 4.8-4 5.5-2-.7-4-2.5-4-5.5V12h2.800V4.400H9z" fill="currentColor"/></svg><span>Sekop</span></button>
     </div>
     <p id="role"></p>
-    <div id="progress"><span id="wave">Persiapan</span><div id="bar" role="progressbar" aria-label="Hantu diusir" aria-valuemin="0" aria-valuemax="100"><div id="fill"></div></div><div id="guards"><div id="ustad" hidden></div><div id="biksu" hidden>Biksu [SEA - Tarik Garis]</div><div id="fog" hidden></div></div></div>
+    <div id="progress"><span id="wave">Persiapan</span><div id="bar" role="progressbar" aria-label="Hantu diusir" aria-valuemin="0" aria-valuemax="100"><div id="fill"></div></div><div id="guards"><div id="ustad" hidden></div><div id="biksu" hidden>Biksu [SEA - Tarik Garis]</div><div id="fog" hidden></div><div id="ping" hidden>Ping ...</div></div></div>
+    <div id="clock" role="timer" aria-label="Sisa waktu" hidden></div>
     <p id="hint" role="status"></p>
     <div id="notice" aria-live="polite"><strong id="noticeTitle"></strong><span id="noticeSub"></span></div>
     <div id="tools">
@@ -49,6 +50,11 @@
           <p>Kirim hantu menembus halaman Pak Ustad, lalu pecahkan segel yang mengurung Raja Hantu.</p>
           <div id="stages"></div>
         </section>
+        <section>
+          <h2>Main Ber-2</h2><h3>Lawan teman, online 1v1</h3>
+          <p>Satu orang menjaga segel, satu orang memimpin pasukan hantu. Cukup kirim link undangan ke temanmu.</p>
+          <button id="duel" class="big" type="button">Main Ber-2</button>
+        </section>
       </div>
       <ul>
         <li><b>Klik kiri / ketuk</b> untuk memilih kartu, menanam, atau mengirim hantu</li>
@@ -57,7 +63,30 @@
       </ul>
     </div>
   </section>
-  <section id="paused" class="screen" hidden><div class="label"><h2>Dijeda</h2><button id="resume" class="big" type="button">Lanjutkan</button><button id="infoPause" class="link" type="button">Info Hantu</button><button id="quit" class="link" type="button">Menu Utama</button></div></section>
+  <section id="lobby" class="screen" hidden>
+    <div class="label">
+      <h2>Main Ber-2</h2>
+      <div id="choose">
+        <p>Penjaga membuat room, lalu mengundang Panglima Hantu.</p>
+        <button id="makeRoom" class="big" type="button">Buat Room</button>
+        <small>Kamu jadi Penjaga</small>
+        <form id="joinForm">
+          <label for="codeInput">Punya kode room?</label>
+          <div><input id="codeInput" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="5" placeholder="Kode"><button class="big dark" type="submit">Gabung</button></div>
+          <small>Kamu jadi Panglima Hantu</small>
+        </form>
+      </div>
+      <div id="room" hidden>
+        <h3 id="roleName"></h3><p id="roleInfo"></p>
+        <span>Kode room</span><b id="roomCode"></b>
+        <div id="invite"><button id="copyLink" class="big dark" type="button">Salin Link Undangan</button><input id="linkBox" readonly aria-label="Link undangan" hidden></div>
+        <button id="ready" class="big" type="button" disabled>Siap!</button>
+      </div>
+      <p id="lobbyStatus" role="status"></p>
+      <button id="lobbyBack" class="link" type="button">Menu Utama</button>
+    </div>
+  </section>
+  <section id="paused" class="screen" hidden><div class="label"><h2>Dijeda</h2><p id="pauseText"></p><button id="resume" class="big" type="button">Lanjutkan</button><button id="infoPause" class="link" type="button">Info Hantu</button><button id="quit" class="link" type="button">Menu Utama</button></div></section>
   <section id="ghosts" class="screen" hidden>
     <div class="label wide">
       <h2>Info Hantu</h2>
@@ -68,7 +97,9 @@
       <button id="infoClose" class="big" type="button">Tutup</button>
     </div>
   </section>
-  <section id="end" class="screen" hidden><div class="label"><h2 id="endTitle"></h2><p id="endText"></p><button id="next" class="big" type="button" hidden>Stage Berikutnya</button> <button id="again" class="big" type="button">Main Lagi</button><button id="toMenu" class="link" type="button">Menu Utama</button></div></section>
+  <section id="end" class="screen" hidden><div class="label"><h2 id="endTitle"></h2><p id="endText"></p><p id="rematch" role="status"></p><button id="next" class="big" type="button" hidden>Stage Berikutnya</button> <button id="again" class="big" type="button">Main Lagi</button><button id="toMenu" class="link" type="button">Menu Utama</button></div></section>
+
+  <div id="link" role="alert" hidden><span id="linkText"></span></div>
 
   <noscript>Game ini memerlukan JavaScript.</noscript>
   <script type="module" src="/src/main.js"></script>

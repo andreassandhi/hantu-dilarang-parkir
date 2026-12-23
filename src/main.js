@@ -5,14 +5,17 @@ import './style.css';
 import { AudioEngine } from './audio.js';
 import { Game, renderThumbnails } from './game.js';
 import { UI } from './ui.js';
+import { cleanCode } from './network.js';
 
 function boot() {
   try {
     const audio = new AudioEngine(), ui = new UI(audio);
     const game = new Game(document.getElementById('scene'), audio, ui);
     ui.build(game, renderThumbnails());
+    const params = new URLSearchParams(location.search), room = cleanCode(params.get('room'));
+    if (room) ui.lobby.open(room); // link undangan langsung bergabung sebagai Panglima
     // ?debug membuka akses konsol untuk pengujian, misalnya __game.spawnGhost('genderuwo', 2)
-    if (new URLSearchParams(location.search).has('debug')) window.__game = game;
+    if (params.has('debug')) window.__game = game;
   } catch (err) {
     console.error(err);
     const el = document.getElementById('loading');

@@ -69,6 +69,20 @@ Pilih kartu hantu di bawah, lalu klik lingkaran ungu di sisi kanan salah satu ja
 
 Biaya kartu, denah, dan tingkat kesulitan ada di `SUMMONS`, `OFFENSE`, dan `STAGES` di `src/config.js`.
 
+## Main Ber-2 (online 1v1)
+
+1. Penjaga memilih **Main Ber-2**, lalu **Buat Room**, dan mengirim **link undangan** (`?room=KODE`).
+2. Teman yang membuka link langsung masuk sebagai Panglima Hantu. Bisa juga mengetik kodenya.
+3. Setelah keduanya menekan **Siap!**, Penjaga punya 12 detik persiapan, lalu bertahan 3 menit.
+
+- Penjaga menang bila segel utuh sampai waktu habis, atau Panglima kehabisan Energi Mistis tanpa hantu tersisa.
+- Panglima menang bila Segel Raja Hantu pecah.
+- Biksu tiba di detik ke-45. Ustad paling tinggi Level 2 di mode ini.
+- Jeda berlaku di kedua layar. Pindah tab juga menjeda pertandingan.
+- Bila sambungan putus, pertandingan menunggu 30 detik. Memuat ulang halaman Panglima tidak menghilangkan pertandingan; memuat ulang halaman Penjaga mengakhirinya.
+
+Simulasi berjalan di browser Penjaga (host) dan dikirim sekitar 11 kali per detik lewat WebRTC. Server PeerJS publik hanya dipakai untuk mempertemukan kedua pemain, jadi butuh internet. Jaringan kantor yang ketat bisa memblokirnya. Angka keseimbangannya ada di `DUEL` di `src/config.js`.
+
 ## Struktur
 
 ```
@@ -81,6 +95,9 @@ src/models.js         model unit, hantu, dan lingkungan
 src/textures.js       tekstur PBR prosedural
 src/effects.js        partikel, kilatan, guncangan layar
 src/offenseMode.js    Mode Penyerang: AI pertahanan, segel, kiriman pemain
+src/duelMode.js       1v1: aturan di host, cermin halus di layar Panglima
+src/lobby.js          room, kesiapan, jeda bersama, putus sambung
+src/network.js        pembungkus PeerJS
 src/audio.js          synthesizer Web Audio
 src/ui.js, style.css  tampilan HUD
 ```

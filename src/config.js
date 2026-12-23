@@ -107,3 +107,13 @@ export const STAGES = [
   { name: 'Benteng Doa', hint: 'Tanaman yang hancur ditanam lagi', energy: 700, fog: 800, seal: 600, fire: 2.7, ustad: 2, biksu: { damage: 18, interval: 1.3, slow: 0 }, rebuild: 7,
     map: ['MB.BKW.P.', 'M.BB.PW..', 'M.K.B.WP.', 'M.BKBWP..', 'MB.K.WWP.'] },
 ];
+
+// ---------- 1v1 online: Penjaga (host) melawan Panglima Hantu ----------
+// time = lama bertahan setelah prep detik persiapan, snap = jeda kiriman keadaan ke lawan,
+// guard = modal Energi Melati, sky = jeda bola energi dari langit, ustadMax = batas level Ustad,
+// fire = pengali jeda tembak tanaman, energy/fog/regen = Energi Mistis Panglima.
+export const DUEL = {
+  time: 180, prep: 12, snap: 0.09, biksuAt: 45, guard: 250,
+  energy: 200, fog: 1500, regen: 8, seal: 500, speed: 1.2, fire: 1.3, ustad: 1, ustadMax: 2, sky: 11,
+  biksu: { damage: 20, interval: 1, slow: 0.6 },
+};

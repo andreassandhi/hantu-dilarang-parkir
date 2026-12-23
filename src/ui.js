@@ -1,4 +1,5 @@
-import { UNITS, UNIT_ORDER, WAVES, USTAD, GHOSTS, COUNTRIES, SUMMONS, SUMMON_ORDER, STAGES, waveSize } from './config.js';
+import { UNITS, UNIT_ORDER, WAVES, USTAD, GHOSTS, COUNTRIES, SUMMONS, SUMMON_ORDER, STAGES, DUEL, waveSize } from './config.js';
+import { Lobby } from './lobby.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -17,7 +18,7 @@ export class UI {
   constructor(audio) {
     this.audio = audio;
     this.cards = {};
-    this.stage = null; // null = mode klasik, angka = stage Mode Penyerang
+    this.stage = null; // null = mode klasik, angka = stage Mode Penyerang, objek = 1v1
     this.lastEnergy = null;
     this.notices = [];
     this.floating = [];
@@ -59,7 +60,7 @@ export class UI {
       $('bar').append(mark);
     });
     $('play').addEventListener('click', () => this.begin(null));
-    $('again').addEventListener('click', () => this.begin(this.stage));
+    $('again').addEventListener('click', () => { if (this.stage?.duel) { this.audio.click(); this.lobby.ready(); } else this.begin(this.stage); });
     $('next').addEventListener('click', () => this.begin(this.stage + 1));
     for (const id of ['toMenu', 'quit']) $(id).addEventListener('click', () => this.openMenu());
     $('shovel').addEventListener('click', () => game.toggleShovel());
@@ -74,9 +75,11 @@ export class UI {
     // tombol tidak menyimpan fokus, supaya spasi/enter tidak menekan ulang kartu
     $('hud').addEventListener('pointerup', () => document.activeElement?.blur());
     $('notice').addEventListener('animationend', () => { this.notices.shift(); this.showNotice(); });
+    this.lobby = new Lobby(this, game);
     this.paintMute();
     window.addEventListener('keydown', (e) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if ($('hud').hidden) return; // jangan mengganggu ketikan kode room
       const k = e.key.toLowerCase();
       if (!$('ghosts').hidden) { if (k === 'escape' || k === 'p') this.closeInfo(); return; }
       if (k >= '1' && k <= '9') { if (this.deck()[k - 1]) game.select(this.deck()[k - 1]); }
@@ -91,7 +94,7 @@ export class UI {
     $('loading').remove();
   }
 
-  deck() { return this.game.offense ? SUMMON_ORDER : UNIT_ORDER; }
+  deck() { return this.game.attacking ? SUMMON_ORDER : UNIT_ORDER; }
   begin(stage) {
     this.audio.unlock(); this.audio.click();
     this.stage = stage;
@@ -100,8 +103,9 @@ export class UI {
   }
   openMenu() {
     this.audio.click();
+    this.lobby.leave(); this.connection('');
     this.game.toMenu();
-    this.reset(false);
+    this.reset(this.game);
     $('end').hidden = $('paused').hidden = $('hud').hidden = true; $('menu').hidden = false;
   }
   showRole(t) {
@@ -125,6 +129,7 @@ export class UI {
   }
   openInfo() {
     this.audio.click();
+    if (this.stage?.duel) { $('ghosts').hidden = false; return; } // 1v1 tetap berjalan
     this.resumeAfterInfo = !this.game.paused;
     this.game.setPaused(true);
     $('paused').hidden = true; $('ghosts').hidden = false;
@@ -133,6 +138,7 @@ export class UI {
   closeInfo() {
     this.audio.click();
     $('ghosts').hidden = true;
+    if (this.stage?.duel) return;
     if (this.resumeAfterInfo) this.game.setPaused(false); else $('paused').hidden = false;
   }
 
@@ -148,7 +154,7 @@ export class UI {
   shrug(g, text) { this.addFloat(g, text, 'shrug', 1.1, 46); }
   guards(g) {
     $('biksu').hidden = !g.biksu;
-    $('biksu').textContent = g.offense ? 'Biksu [SEA]' : 'Biksu [SEA - Tarik Garis]';
+    $('biksu').textContent = g.attacking ? 'Biksu [SEA]' : 'Biksu [SEA - Tarik Garis]';
     this.ustad(g.ustad);
   }
   floats(game, dt) {
@@ -190,7 +196,7 @@ export class UI {
     this.tick(g);
   }
   tick(g) {
-    const energy = Math.floor(g.energy), defs = g.offense ? SUMMONS : UNITS;
+    const energy = Math.floor(g.energy), defs = g.attacking ? SUMMONS : UNITS;
     if (energy !== this.lastEnergy) { this.lastEnergy = energy; $('amount').textContent = energy; }
     for (const t of this.deck()) {
       const c = this.cards[t];
@@ -202,6 +208,9 @@ export class UI {
     const { seal, fog } = g.offense, line = `Segel Raja Hantu ${Math.ceil(seal.hp)}/${seal.max}`, mist = `Kabut malam: ${Math.ceil(fog)}`;
     if (line !== this.lastSeal) { this.lastSeal = line; $('wave').textContent = line; $('fill').style.width = `${(seal.hp / seal.max) * 100}%`; $('bar').setAttribute('aria-valuenow', Math.round((seal.hp / seal.max) * 100)); }
     if (mist !== this.lastMist) { this.lastMist = mist; $('fog').textContent = mist; }
+    if (!g.offense.link) return;
+    const { prep, left } = g.offense, s = Math.ceil(prep || left), time = prep ? `Bersiap ${s}` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    if (time !== this.lastTime) { this.lastTime = time; $('clock').textContent = time; $('clock').classList.toggle('late', !prep && s <= 30); }
   }
   // Notifikasi mengantre supaya pesan wave dan pesan Ustad tidak saling menimpa.
   notice(title, sub, urgent = false) {
@@ -217,8 +226,11 @@ export class UI {
     n.classList.toggle('urgent', next[2]);
     void n.offsetWidth; n.classList.add('show');
   }
-  reset(offense) {
-    this.lastEnergy = this.lastSeal = this.lastMist = null;
+  reset(game) {
+    const offense = game.attacking, duel = !!game.offense?.link;
+    this.lastEnergy = this.lastSeal = this.lastMist = this.lastTime = null;
+    $('hud').classList.toggle('seal', !!game.offense);
+    $('clock').hidden = $('ping').hidden = !duel;
     $('hud').classList.toggle('offense', offense);
     $('cards').hidden = $('shovel').hidden = offense; $('summons').hidden = $('fog').hidden = !offense;
     $('energy').title = offense ? 'Energi Mistis' : 'Energi Melati';
@@ -226,24 +238,53 @@ export class UI {
     this.floating.splice(0).forEach((f) => f.el.remove()); this.notices.length = 0; this.showNotice(); $('ustad').hidden = $('biksu').hidden = true;
   }
   ustad(u) {
-    const el = $('ustad'), next = USTAD.levels[u.level];
+    const el = $('ustad'), next = u.level < (this.game.offense?.stage.ustadMax ?? USTAD.levels.length) && USTAD.levels[u.level];
     el.hidden = false;
     // sejak Biksu hadir, badge menonjolkan pembagian tugas kedua penjaga
-    if (this.game.offense) { el.textContent = `Ustad Lv. ${u.level} [ID]`; el.title = 'Mendoakan hantu lokal'; return; }
+    if (this.game.attacking) { el.textContent = `Ustad Lv. ${u.level} [ID]`; el.title = 'Mendoakan hantu lokal'; return; }
     el.textContent = this.game.biksu ? `Ustad Lv. ${u.level} [Lokal]` : `Ustad Lv. ${u.level} | Hantu Didoakan: ${u.prayedCount}`;
     el.title = `${u.prayedCount} hantu didoakan. ${next ? `Level ${u.level + 1} setelah ${next.need} hantu` : 'Level tertinggi'}`;
     el.animate([{ transform: 'scale(1.1)' }, { transform: 'none' }], { duration: 260 });
   }
-  paused(p) { $('paused').hidden = !p; }
+  paused(p) {
+    $('paused').hidden = !p;
+    $('pauseText').textContent = this.stage?.duel ? this.lobby.pausedBy : '';
+  }
+  // Pesan sambungan 1v1. Teks kosong = sambungan pulih.
+  connection(text) {
+    $('link').hidden = !text; $('linkText').textContent = text;
+    $('resume').hidden = !!text;
+  }
+  rematch(text) { $('again').disabled = !this.lobby.connected || this.lobby.mine; $('rematch').textContent = text; }
+  abandoned(text) {
+    $('paused').hidden = $('next').hidden = true;
+    $('endTitle').textContent = 'Pertandingan berhenti'; $('endText').textContent = `${text} Tidak ada pemenang.`;
+    $('end').classList.remove('lost');
+    this.rematch('');
+    $('end').hidden = false;
+  }
   end(won, g) {
-    const o = g.offense;
-    $('next').hidden = !(o && won && o.index < STAGES.length - 1);
-    if (o) {
+    const o = g.offense, duel = !!o?.link;
+    $('again').disabled = false; $('rematch').textContent = '';
+    $('next').hidden = !(o && !duel && won && o.index < STAGES.length - 1);
+    if (duel) this.endDuel(o);
+    else if (o) {
       $('endTitle').textContent = won ? 'Raja Hantu bebas!' : 'Energi Mistis habis';
       $('endText').textContent = won ? `Segel pecah setelah ${o.sent} hantu dikirim. Halaman Pak Ustad kini milik kalian.` : `Segel masih tersisa ${Math.ceil(o.seal.hp)} dari ${o.seal.max}. Coba jalur lain, atau pancing Biksu dengan hantu murah.`;
     } else this.endClassic(won, g);
     $('end').classList.toggle('lost', !won);
-    setTimeout(() => { if (g.state === 'won' || g.state === 'lost') $('end').hidden = false; }, o && won ? 200 : 900);
+    setTimeout(() => { if (g.state === 'won' || g.state === 'lost') $('end').hidden = false; }, o?.finale ? 200 : 900);
+  }
+  endDuel({ reason, role, seal, sent }) {
+    const host = role === 'host', left = `${Math.ceil(seal.hp)} dari ${seal.max}`;
+    if (reason === 'seal') {
+      $('endTitle').textContent = host ? 'Raja Hantu lepas!' : 'Raja Hantu bebas!';
+      $('endText').textContent = host ? 'Panglima Hantu memecahkan segel sebelum waktu habis. Panglima menang.' : `Kamu menang! Segel pecah setelah ${sent} hantu dikirim.`;
+    } else {
+      $('endTitle').textContent = host ? 'Segel selamat!' : 'Segel masih utuh';
+      const why = reason === 'dry' ? 'Energi Mistis Panglima habis' : `Waktu ${DUEL.time / 60} menit habis`;
+      $('endText').textContent = `${why}, segel tersisa ${left}. ${host ? 'Kamu menang!' : 'Penjaga menang.'}`;
+    }
   }
   endClassic(won, g) {
     $('endTitle').textContent = won ? 'Subuh telah tiba' : 'Rumah kemasukan hantu';
