@@ -112,6 +112,8 @@ h2 { font-size: 34px; line-height: 1.1; }
 #modes h2 { font-size: 27px; } #modes h3 { margin: 2px 0 0; font-size: 16px; font-weight: 800; }
 #modes p { margin: 8px 0 14px; font-size: 17px; text-wrap: pretty; }
 #modes .big { margin-top: auto; }
+#stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 10px; margin: 16px 0 0; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+#stats span { padding: 3px 12px; background: var(--ink); color: var(--paper); border-radius: 4px; }
 #stages { display: grid; gap: 6px; width: 100%; margin-top: auto; }
 .stage { display: flex; flex-direction: column; padding: 6px 14px; text-align: left; line-height: 1.2; background: #3b2366; color: var(--paper); border: 0; border-radius: 6px; }
 .stage:hover { background: #54338f; }

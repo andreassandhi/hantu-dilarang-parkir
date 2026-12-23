@@ -114,6 +114,12 @@ Host memeriksa setiap perintah menurut peran pengirimnya: `SUMMON_GHOST` hanya u
 
 Simulasi berjalan di browser Penjaga (host) dan dikirim ke semua tamu sekitar 11 kali per detik lewat WebRTC. Server PeerJS publik hanya dipakai untuk mempertemukan para pemain, jadi butuh internet. Jaringan kantor yang ketat bisa memblokirnya. Angka keseimbangannya ada di `DUEL` di `src/config.js`.
 
+## Statistik main
+
+Menu Utama menampilkan jumlah main global dan waktu main terakhir di perangkat ini. Hitungan global memakai [Abacus](https://abacus.jasoncameron.dev), layanan gratis tanpa akun. Yang dikirim hanya permintaan "tambah satu", tanpa data pemain. Di mode online setiap pemain dihitung satu. Kalau internet mati, game tetap jalan dan menampilkan angka terakhir yang tersimpan.
+
+Untuk memulai dari nol, ganti `COUNTER_NAMESPACE` atau `COUNTER_KEY` di `src/stats.js`. Percobaan di `localhost` memakai hitungan terpisah (`total-plays-dev`).
+
 ## Struktur
 
 ```
@@ -128,6 +134,7 @@ src/effects.js        partikel, kilatan, guncangan layar
 src/offenseMode.js    Mode Penyerang: AI pertahanan, segel, kiriman pemain
 src/duelMode.js       online: aturan di host, cermin halus di layar tamu
 src/lobby.js          room, peran, kesiapan, jeda bersama, putus sambung
+src/stats.js          hitungan main global (Abacus) dan cadangan localStorage
 src/network.js        pembungkus PeerJS, satu host dengan satu atau dua tamu
 src/audio.js          synthesizer Web Audio
 src/ui.js, style.css  tampilan HUD

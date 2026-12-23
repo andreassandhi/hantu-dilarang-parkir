@@ -1,5 +1,6 @@
 import { UNITS, UNIT_ORDER, WAVES, USTAD, GHOSTS, COUNTRIES, SUMMONS, SUMMON_ORDER, STAGES, ROLES, AURA, waveSize } from './config.js';
 import { Lobby } from './lobby.js';
+import { cachedStats, getPlayStats, recordGameStart, formatWib } from './stats.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -94,6 +95,7 @@ export class UI {
     document.addEventListener('visibilitychange', () => { if (document.hidden) game.setPaused(true); });
     $('menu').hidden = false;
     $('loading').remove();
+    this.loadStats();
   }
 
   deck() { return this.game.offense?.deck || (this.game.attacking ? SUMMON_ORDER : UNIT_ORDER); }
@@ -102,6 +104,19 @@ export class UI {
     this.stage = stage;
     $('menu').hidden = $('end').hidden = $('paused').hidden = true; $('hud').hidden = false;
     this.game.start(stage);
+    // satu-satunya pintu masuk permainan: tombol mulai, Main Lagi, stage, dan pertandingan online
+    recordGameStart(stage?.match).then((s) => this.paintStats(s));
+  }
+
+  // ---------- Statistik di Menu Utama ----------
+  loadStats() {
+    this.paintStats(cachedStats(), true);
+    getPlayStats().then((s) => this.paintStats(s));
+  }
+  paintStats({ globalPlays: all, totalPlays, lastPlayedAt }, loading = false) {
+    const n = (x) => x.toLocaleString('id-ID');
+    $('plays').textContent = all !== null ? `Dimainkan global: ${n(all)} kali` : loading ? 'Dimainkan global: ...' : `Dimainkan di perangkat ini: ${n(totalPlays)} kali`;
+    $('lastPlayed').textContent = `Terakhir dimainkan: ${lastPlayedAt ? formatWib(lastPlayedAt) : 'belum pernah'}`;
   }
   openMenu() {
     this.audio.click();
@@ -109,6 +124,7 @@ export class UI {
     this.game.toMenu();
     this.reset(this.game);
     $('end').hidden = $('paused').hidden = $('hud').hidden = true; $('menu').hidden = false;
+    this.loadStats();
   }
   showRole(t) {
     const d = SUMMONS[t];

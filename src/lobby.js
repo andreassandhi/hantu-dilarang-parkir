@@ -328,7 +328,7 @@ export class Lobby {
   begin(id) {
     this.match = id; this.mine = false; this.pausedBy = '';
     $('lobby').hidden = true;
-    this.ui.begin({ duel: this.role, mode: this.mode, link: this.link() });
+    this.ui.begin({ duel: this.role, mode: this.mode, link: this.link(), match: id });
     // yang sedang membuka tab lain belum siap bermain
     if (document.hidden) this.game.setPaused(true);
   }
