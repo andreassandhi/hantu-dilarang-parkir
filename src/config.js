@@ -1,0 +1,71 @@
+// Semua angka keseimbangan permainan ada di file ini.
+export const ROWS = 5;
+export const COLS = 9;
+export const TILE = 2;
+export const START_ENERGY = 150;
+export const ORB_VALUE = 25;
+export const SKY_ORB_INTERVAL = 8;
+export const ORB_LIFETIME = 14;
+export const SPAWN_X = 11.5;
+export const FIRE_X = 9.3; // unit baru menembak setelah hantu masuk halaman
+export const HOUSE_X = -10.2; // hantu yang melewati garis ini = kalah
+export const PREP_TIME = 18;
+
+export const colToX = (c) => (c - (COLS - 1) / 2) * TILE;
+export const rowToZ = (r) => (r - (ROWS - 1) / 2) * TILE;
+
+export const UNITS = {
+  melati: { name: 'Bunga Melati', cost: 50, hp: 100, cooldown: 4, first: 5, interval: 11, info: 'Menghasilkan 25 Energi Melati' },
+  bambu: { name: 'Bambu Runcing', cost: 100, hp: 120, cooldown: 4, interval: 1.4, damage: 20, info: 'Menembak lurus di barisnya' },
+  bawang: { name: 'Bawang Merah', cost: 50, hp: 400, cooldown: 12, info: 'Tembok tebal penahan hantu' },
+  kendi: { name: 'Kendi Tanah', cost: 150, hp: 120, cooldown: 6, interval: 1.6, damage: 15, slow: 3, info: 'Bola air yang memperlambat' },
+  petasan: { name: 'Petasan Banting', cost: 150, hp: 100, cooldown: 18, fuse: 1.1, damage: 400, info: 'Meledak di area 3x3 petak' },
+};
+export const UNIT_ORDER = ['melati', 'bambu', 'bawang', 'kendi', 'petasan'];
+
+// speed: petak per detik, dps: kerusakan ke unit per detik, reach: jarak serang (bawaan 1.05)
+// origin 'ID' = hantu lokal, 'SEA' = hantu Asia Tenggara yang tidak paham doa Ustad
+const local = { origin: 'ID', country: 'ID', immuneToUstad: false };
+const foreign = (country) => ({ origin: 'SEA', country, immuneToUstad: true });
+export const COUNTRIES = { ID: 'Indonesia', TH: 'Thailand', PH: 'Filipina', MY: 'Malaysia', VN: 'Vietnam' };
+export const GHOSTS = {
+  pocong: { ...local, name: 'Pocong', hp: 120, speed: 0.22, dps: 25, height: 2.1, info: 'Melompat pelan' },
+  tuyul: { ...local, name: 'Tuyul', hp: 70, speed: 0.6, dps: 20, height: 1.2, info: 'Kecil dan sangat cepat' },
+  kuntilanak: { ...local, name: 'Kuntilanak', hp: 180, speed: 0.33, dps: 32, height: 2.4, info: 'Melayang halus' },
+  genderuwo: { ...local, name: 'Genderuwo', hp: 420, speed: 0.15, dps: 80, height: 3, info: 'Raksasa lambat, pukulan berat' },
+  krasue: { ...foreign('TH'), name: 'Krasue', hp: 160, speed: 0.33, dps: 25, height: 1.9, info: 'Kepala melayang naik-turun' },
+  penanggal: { ...foreign('MY'), name: 'Penanggal', hp: 140, speed: 0.42, dps: 22, height: 1.9, info: 'Melayang zigzag, cukup cepat' },
+  manananggal: { ...foreign('PH'), name: 'Manananggal', hp: 240, speed: 0.5, dps: 35, height: 1.9, info: 'Terbang rendah dan cepat' },
+  maenak: { ...foreign('TH'), name: 'Mae Nak', hp: 300, speed: 0.26, dps: 40, height: 2.2, reach: 2.6, info: 'Lengannya memanjang dari jauh' },
+  phipop: { ...foreign('TH'), name: 'Phi Pop', hp: 180, speed: 0.48, dps: 28, height: 1.75, info: 'Berlari membungkuk, cepat' },
+  aswang: { ...foreign('PH'), name: 'Aswang', hp: 260, speed: 0.62, dps: 35, height: 1.4, info: 'Siluman berkaki empat, sangat cepat' },
+  mada: { ...foreign('VN'), name: 'Ma Da', hp: 220, speed: 0.32, dps: 32, height: 2.1, info: 'Arwah air yang basah kuyup' },
+  hanturaya: { ...foreign('MY'), name: 'Hantu Raya', hp: 550, speed: 0.14, dps: 100, height: 3.1, scale: 1.18, info: 'Boss raksasa bertanduk' },
+};
+
+// Ustad muncul otomatis di teras. Hantu yang pernah terkena doanya lalu kalah
+// (oleh siapa pun) menambah prayedCount; `need` adalah syarat naik ke level itu.
+// range dalam satuan dunia (1 petak = 2), burst = jumlah doa beruntun per tembakan.
+export const USTAD = {
+  wave: 2,
+  x: -10.2, y: 0.5, z: -1,
+  levels: [
+    { need: 0, range: 18.5, damage: 12, interval: 2.2, burst: 1, size: 0.8, slow: 0, push: 0, aura: 0.8, glow: 2, light: 2.5 },
+    { need: 3, range: 20.5, damage: 22, interval: 1.5, burst: 1, size: 1.15, slow: 0, push: 0, aura: 1.05, glow: 2.7, light: 4, text: 'Doanya semakin kuat.' },
+    { need: 7, range: 22, damage: 15, interval: 1.6, burst: 3, size: 1.2, slow: 1.5, push: 0.22, aura: 1.35, glow: 3.4, light: 6, text: 'Doa beruntun kini menahan langkah hantu.' },
+    { need: 14, range: 24, damage: 20, interval: 1.4, burst: 3, size: 1.4, slow: 2, push: 0.28, aura: 1.6, glow: 4.2, light: 8, text: 'Cahayanya menjangkau seluruh halaman!' },
+  ],
+};
+
+// Biksu berdiri di samping Ustad mulai Wave 4. Ia hanya menyerang hantu SEA yang
+// dipilih pemain dengan menarik garis dari tubuhnya.
+export const BIKSU = { wave: 4, x: -10.2, y: 0.5, z: 1, damage: 26, interval: 0.8, slow: 1.2, aura: 0.95, glow: 2.6 };
+
+// list diacak, lalu boss, lalu late (rombongan penutup) datang berurutan.
+export const WAVES = [
+  { title: 'Selepas Isya', gap: 7.5, list: { pocong: 4, tuyul: 2 }, boss: [], late: [] },
+  { title: 'Tengah Malam', gap: 3.4, list: { pocong: 5, tuyul: 4, kuntilanak: 4 }, boss: ['genderuwo'], late: ['krasue', 'penanggal', 'krasue'] },
+  { title: 'Malam Jumat Kliwon', gap: 2.1, list: { pocong: 5, tuyul: 5, kuntilanak: 5, genderuwo: 1, krasue: 2, penanggal: 3, manananggal: 3, maenak: 2 }, boss: ['genderuwo', 'maenak', 'genderuwo'], late: [] },
+  { title: 'Ekspansi Asia Tenggara', gap: 1.7, list: { pocong: 3, kuntilanak: 2, krasue: 1, penanggal: 2, manananggal: 2, maenak: 1, phipop: 5, aswang: 4, mada: 5 }, boss: ['hanturaya', 'aswang'], late: ['hanturaya', 'phipop', 'aswang'] },
+];
+export const waveSize = (w) => w.boss.length + w.late.length + Object.values(w.list).reduce((a, n) => a + n, 0);

@@ -1,0 +1,1052 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { createEnvironment, createUnit, createGhost, createProjectile, createOrb, createUstadModel, createBiksuModel, createBeam, createTargetRing } from './models.js';
+import { Effects } from './effects.js';
+import {
+  ROWS, COLS, TILE, START_ENERGY, ORB_VALUE, SKY_ORB_INTERVAL, ORB_LIFETIME, SPAWN_X, FIRE_X, HOUSE_X, PREP_TIME,
+  UNITS, UNIT_ORDER, GHOSTS, WAVES, USTAD, BIKSU, waveSize, colToX, rowToZ,
+} from './config.js';
+
+const { sin, cos, abs, max, min, PI } = Math;
+const GHOST_SCALE = 1.08;
+const DRAG_THRESHOLD = 8; // piksel; geser lebih jauh dari ini dianggap memutar kamera
+const LIMITS = { minPolar: PI / 6, maxPolar: PI / 2.2, azimuth: PI / 4 };
+const VIEW_DIR = new THREE.Vector3(0, 0.79, 0.61).normalize();
+const FLASH = new THREE.Color(0xff6a4a), COLD = new THREE.Color(0x5fb4ff), CHARRED = new THREE.Color(0x6a4450);
+const BEAM_IDLE = new THREE.Color(0xc8762a), BEAM_LOCK = new THREE.Color(0xffc040), BEAM_BAD = new THREE.Color(0x8a4038);
+const BLESSED = new THREE.Color(0xffd77a), EMERALD = new THREE.Color(0x35d890), GOLD = new THREE.Color(0xffc24a);
+const v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
+
+export class Game {
+  constructor(canvas, audio, hooks) {
+    this.canvas = canvas; this.audio = audio; this.hooks = hooks;
+    this.time = 0; this.state = 'menu'; this.paused = false; this.debugCamera = false;
+    this.selected = null; this.shovel = false; this.hover = null;
+    this.ustad = null; this.biksu = null; this.drag = null;
+    this.units = []; this.ghosts = []; this.shots = []; this.orbs = [];
+    this.setupRenderer();
+    this.setupScene();
+    this.setupControls();
+    this.setupInput();
+    this.resetState();
+    this.resize();
+    this.resetCamera();
+    window.addEventListener('resize', () => this.resize());
+    this.prewarm();
+    this.lastFrame = 0;
+    this.frame = this.frame.bind(this);
+    requestAnimationFrame(this.frame);
+  }
+
+  // ---------- Setup ----------
+  setupRenderer() {
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
+    r.shadowMap.enabled = true;
+    // Sejak three r182, PCFSoftShadowMap digabung ke PCFShadowMap yang kini sudah lembut.
+    r.shadowMap.type = THREE.PCFShadowMap;
+    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.toneMappingExposure = 1.05;
+  }
+
+  setupScene() {
+    const s = this.scene = new THREE.Scene();
+    s.background = new THREE.Color(0x0b1424);
+    s.fog = new THREE.Fog(0x0b1424, 34, 90);
+    this.camera = new THREE.PerspectiveCamera(42, 1, 0.5, 220);
+    s.add(new THREE.HemisphereLight(0x8fa8dc, 0x3a3222, 1.9));
+    const moon = this.moonLight = new THREE.DirectionalLight(0xb4c8ff, 2.3);
+    moon.position.set(9, 19, 9);
+    moon.castShadow = true;
+    moon.shadow.mapSize.set(2048, 2048);
+    Object.assign(moon.shadow.camera, { left: -19, right: 19, top: 15, bottom: -15, near: 1, far: 50 });
+    moon.shadow.bias = -0.0004; moon.shadow.normalBias = 0.03;
+    s.add(moon);
+    // cahaya isi dari arah rumah supaya wajah hantu terbaca
+    const fill = new THREE.DirectionalLight(0xffc890, 0.9);
+    fill.position.set(-12, 7, 10);
+    s.add(fill);
+
+    this.env = createEnvironment();
+    s.add(this.env.group);
+    this.dynamic = new THREE.Group(); // semua entitas sementara ada di sini
+    s.add(this.dynamic);
+    this.fx = new Effects(s);
+    // lampu Ustad juga disiapkan sejak awal, padam sampai Wave 2
+    this.ustadLight = new THREE.PointLight(0xffdf9a, 0, 8, 1.6);
+    s.add(this.ustadLight);
+
+    // garis tarik Biksu dan cincin target: satu untuk incaran, satu untuk yang terkunci
+    this.beam = createBeam();
+    this.aimRing = createTargetRing(); this.lockRing = createTargetRing();
+    for (const o of [this.beam, this.aimRing, this.lockRing]) { o.visible = false; s.add(o); }
+
+    // sorotan petak: isi tipis dan bingkai siku
+    const h = this.highlight = new THREE.Group();
+    this.hlFill = new THREE.Mesh(new THREE.PlaneGeometry(TILE * 0.94, TILE * 0.94), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.16, depthWrite: false }));
+    const shape = new THREE.Shape(), a = TILE * 0.48, b = a - 0.07;
+    shape.moveTo(-a, -a); shape.lineTo(a, -a); shape.lineTo(a, a); shape.lineTo(-a, a);
+    const hole = new THREE.Path();
+    hole.moveTo(-b, -b); hole.lineTo(-b, b); hole.lineTo(b, b); hole.lineTo(b, -b);
+    shape.holes.push(hole);
+    this.hlRing = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.8, depthWrite: false }));
+    h.add(this.hlFill, this.hlRing);
+    h.rotation.x = -PI / 2; h.position.y = 0.05; h.visible = false;
+    s.add(h);
+
+    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+    this.composer = new EffectComposer(this.renderer, target);
+    this.composer.addPass(new RenderPass(s, this.camera));
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.45, 0.4, 0.85);
+    this.composer.addPass(this.bloomPass);
+    this.composer.addPass(new OutputPass());
+  }
+
+  setupControls() {
+    const c = this.controls = new OrbitControls(this.camera, this.canvas);
+    c.enableDamping = true; c.dampingFactor = 0.05;
+    c.target.set(-1.2, 0, 0.2);
+    this.setDebugCamera(false);
+  }
+
+  setDebugCamera(on) {
+    this.debugCamera = on;
+    const c = this.controls;
+    // Saat bermain klik kiri khusus aksi, klik kanan memutar kamera. Mode bebas mengaktifkan keduanya.
+    c.mouseButtons = { LEFT: on ? THREE.MOUSE.ROTATE : null, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: on ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE };
+    c.touches = { ONE: on ? THREE.TOUCH.ROTATE : null, TWO: on ? THREE.TOUCH.DOLLY_PAN : THREE.TOUCH.DOLLY_ROTATE };
+    c.enablePan = on;
+    c.minPolarAngle = LIMITS.minPolar; c.maxPolarAngle = LIMITS.maxPolar;
+    c.minAzimuthAngle = on ? -Infinity : -LIMITS.azimuth;
+    c.maxAzimuthAngle = on ? Infinity : LIMITS.azimuth;
+    if (!on && this.fitDistance) this.resetCamera();
+  }
+
+  // Jarak terdekat yang memuat seluruh arena untuk rasio layar apa pun.
+  computeFit() {
+    const cam = this.camera, pts = [];
+    for (const x of [-12.2, 10]) for (const z of [-5.6, 5.6]) pts.push(new THREE.Vector3(x, 0, z));
+    pts.push(new THREE.Vector3(-6, 2.2, -5), new THREE.Vector3(9, 2.6, -5));
+    const topRoom = 1 - (2 * min(150, innerHeight * 0.24)) / innerHeight;
+    let d = 14;
+    for (; d < 90; d += 0.5) {
+      cam.position.copy(this.controls.target).addScaledVector(VIEW_DIR, d);
+      cam.lookAt(this.controls.target); cam.updateMatrixWorld();
+      if (pts.every((p) => { v1.copy(p).project(cam); return abs(v1.x) < 0.97 && v1.y > -0.95 && v1.y < topRoom; })) break;
+    }
+    this.fitDistance = d;
+    this.controls.minDistance = d * 0.5;
+    this.controls.maxDistance = d * 1.35;
+    this.scene.fog.near = d * 1.25; this.scene.fog.far = d * 3.4;
+  }
+
+  resetCamera() {
+    const c = this.controls;
+    c.target.set(-1.2, 0, 0.2);
+    this.camera.position.copy(c.target).addScaledVector(VIEW_DIR, this.fitDistance);
+    c.saveState();
+    c.reset(); // juga menghapus sisa inersia damping
+  }
+
+  resize() {
+    const w = innerWidth, h = innerHeight, pr = min(devicePixelRatio || 1, 2);
+    const offset = v2.copy(this.camera.position).sub(this.controls.target).clone();
+    const ratio = this.fitDistance ? offset.length() / this.fitDistance : 0;
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false);
+    this.composer.setPixelRatio(pr); this.composer.setSize(w, h);
+    this.bloomPass.setSize(w * pr, h * pr);
+    this.computeFit();
+    this.fx.setScale((h * pr * this.camera.projectionMatrix.elements[5]) / 2);
+    // pertahankan sudut dan zoom relatif pemain setelah ukuran layar berubah
+    if (ratio) this.camera.position.copy(this.controls.target).add(offset.setLength(this.fitDistance * ratio));
+  }
+
+  // Render satu bingkai berisi semua model agar shader dan tekstur siap sebelum main.
+  prewarm() {
+    const g = new THREE.Group(), made = [];
+    for (const t of UNIT_ORDER) made.push(createUnit(t));
+    for (const t of Object.keys(GHOSTS)) made.push(createGhost(t));
+    made.push(createUstadModel(), createBiksuModel());
+    made.forEach((m, i) => { m.position.set(i * 1.05 - 10, 0, 0); g.add(m); });
+    g.add(createProjectile('bambu'), createProjectile('kendi'), createProjectile('doa'), createProjectile('mantra'), createOrb());
+    this.scene.add(g);
+    this.beam.visible = this.aimRing.visible = true;
+    this.composer.render();
+    this.beam.visible = this.aimRing.visible = false;
+    this.scene.remove(g);
+    this.warm = made; // material klon ini sengaja disimpan agar program shader tetap hidup
+  }
+
+  // ---------- Input ----------
+  setupInput() {
+    const el = this.canvas, ray = this.raycaster = new THREE.Raycaster();
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), ndc = new THREE.Vector2();
+    const active = new Set();
+    let press = null;
+    const aim = (e) => {
+      const r = el.getBoundingClientRect();
+      ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      this.camera.updateMatrixWorld();
+      ray.setFromCamera(ndc, this.camera);
+    };
+    this.pickOrb = () => {
+      const hits = ray.intersectObjects(this.orbs.filter((o) => !o.taken).map((o) => o.obj.userData.hit), false);
+      return hits.length ? this.orbs.find((o) => o.obj.userData.hit === hits[0].object) : null;
+    };
+    this.pickTile = () => {
+      if (!ray.ray.intersectPlane(plane, v1)) return null;
+      const col = Math.floor(v1.x / TILE + COLS / 2), row = Math.floor(v1.z / TILE + ROWS / 2);
+      return col >= 0 && col < COLS && row >= 0 && row < ROWS ? { col, row } : null;
+    };
+    // Tarik garis dari Biksu. Fase capture berjalan sebelum OrbitControls, sehingga
+    // orbit bisa dimatikan dulu, juga saat Mode Kamera Bebas memakai klik kiri.
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || active.size || this.drag || !this.biksu || this.state !== 'playing' || this.paused) return;
+      aim(e);
+      if (this.pickOrb() || !this.pickBiksu()) return;
+      this.drag = { id: e.pointerId, ndc: ndc.clone(), target: null };
+      this.controls.enabled = false;
+      this.hover = null;
+      try { el.setPointerCapture(e.pointerId); } catch { /* pointer sudah lepas */ }
+      el.style.cursor = 'grabbing';
+      this.audio.click();
+    }, { capture: true });
+    this.pickBiksu = () => !!this.biksu && ray.intersectObject(this.biksu.obj.userData.parts.hit, false).length > 0;
+    this.aimDrag = () => { ray.setFromCamera(this.drag.ndc, this.camera); return ray.ray; };
+
+    el.addEventListener('pointerdown', (e) => {
+      if (this.drag) return;
+      active.add(e.pointerId);
+      press = active.size === 1 ? { id: e.pointerId, x: e.clientX, y: e.clientY, button: e.button, moved: false } : null;
+      if (e.pointerType === 'touch' && press) { aim(e); this.hover = this.pickTile(); }
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (this.drag) {
+        if (e.pointerId === this.drag.id) { aim(e); this.drag.ndc.copy(ndc); }
+        return;
+      }
+      if (press && e.pointerId === press.id && Math.hypot(e.clientX - press.x, e.clientY - press.y) > DRAG_THRESHOLD) press.moved = true;
+      if (active.size > 1) return;
+      aim(e);
+      this.hover = this.pickTile();
+      const live = this.state === 'playing' && !this.paused;
+      el.style.cursor = live && this.pickBiksu() ? 'grab' : live && (this.pickOrb() || (this.hover && (this.selected || this.shovel))) ? 'pointer' : 'default';
+    });
+    const release = (e, ok) => {
+      if (this.drag) {
+        if (e.pointerId === this.drag.id) { if (ok) { aim(e); this.drag.ndc.copy(ndc); } this.endDrag(ok); }
+        return;
+      }
+      active.delete(e.pointerId);
+      const p = press;
+      if (!p || p.id !== e.pointerId) return;
+      press = null;
+      if (ok && !p.moved) {
+        aim(e);
+        if (p.button === 0) this.click();
+        else if (p.button === 2) this.clearSelection();
+      }
+      if (e.pointerType === 'touch') this.hover = null;
+    };
+    // window: pelepasan di luar kanvas tetap membersihkan status sentuhan
+    window.addEventListener('pointerup', (e) => release(e, e.target === el));
+    window.addEventListener('pointercancel', (e) => release(e, false));
+    el.addEventListener('pointerleave', () => { this.hover = null; });
+  }
+
+  click() {
+    if (this.state !== 'playing' || this.paused) return;
+    const orb = this.pickOrb();
+    if (orb) return this.collect(orb);
+    const tile = this.pickTile();
+    if (!tile) return;
+    if (this.shovel) return this.dig(tile);
+    if (this.selected) this.plant(tile);
+  }
+
+  select(type) {
+    if (this.state !== 'playing' || this.paused) return;
+    if (this.selected === type) return this.clearSelection();
+    if (this.energy < UNITS[type].cost) { this.audio.deny(); return this.hooks.deny(type, 'Energi Melati belum cukup'); }
+    if (this.cooldowns[type] > 0) { this.audio.deny(); return this.hooks.deny(type, 'Unit masih disiapkan'); }
+    this.audio.click();
+    this.selected = type; this.shovel = false;
+    this.hooks.selection(this);
+  }
+  toggleShovel() {
+    if (this.state !== 'playing' || this.paused) return;
+    this.audio.click();
+    this.shovel = !this.shovel; this.selected = null;
+    this.hooks.selection(this);
+  }
+  clearSelection() { this.selected = null; this.shovel = false; this.hooks.selection(this); }
+
+  // ---------- Status permainan ----------
+  resetState() {
+    this.energy = START_ENERGY;
+    this.cooldowns = Object.fromEntries(UNIT_ORDER.map((t) => [t, 0]));
+    this.grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+    this.wave = -1; this.queue = []; this.spawnTimer = 0; this.nextWave = PREP_TIME; this.waveAge = 0;
+    this.skyTimer = 4; this.killed = 0; this.endTimer = 0;
+    this.total = WAVES.reduce((n, w) => n + waveSize(w), 0);
+    this.invaded = false;
+    this.selected = null; this.shovel = false;
+  }
+
+  start() {
+    this.cleanup();
+    this.resetState();
+    this.state = 'playing'; this.paused = false;
+    this.hooks.reset();
+    this.hooks.selection(this);
+    this.hooks.hud(this);
+    this.hooks.notice('Siapkan pertahanan', 'Tanam Bunga Melati dulu untuk mengumpulkan energi');
+  }
+
+  cleanup() {
+    this.endDrag(false);
+    if (this.biksu) { this.dynamic.remove(this.biksu.obj); this.biksu.obj.userData.dispose(); this.biksu = null; }
+    this.lockRing.visible = false;
+    for (const e of [...this.units, ...this.ghosts]) { this.dynamic.remove(e.obj); e.obj.userData.dispose(); }
+    if (this.ustad) { this.dynamic.remove(this.ustad.obj); this.ustad.obj.userData.dispose(); this.ustad = null; }
+    this.ustadLight.intensity = 0;
+    for (const e of [...this.shots, ...this.orbs]) this.dynamic.remove(e.obj);
+    this.units.length = this.ghosts.length = this.shots.length = this.orbs.length = 0;
+    this.dynamic.clear();
+    this.fx.clear();
+  }
+
+  setPaused(p) { if (this.state === 'playing') { this.endDrag(false); this.paused = p; this.hooks.paused(p); } }
+
+  finish(won) {
+    if (this.state !== 'playing') return;
+    this.state = won ? 'won' : 'lost';
+    this.endDrag(false);
+    this.clearSelection();
+    won ? this.audio.win() : this.audio.lose();
+    this.hooks.end(won, this);
+  }
+
+  // ---------- Aksi ----------
+  plant({ col, row }) {
+    const type = this.selected, def = UNITS[type];
+    if (this.grid[row][col]) { this.audio.deny(); return this.hooks.deny(type, 'Petak sudah terisi'); }
+    if (this.energy < def.cost) return;
+    this.energy -= def.cost;
+    this.cooldowns[type] = def.cooldown;
+    const obj = createUnit(type), x = colToX(col), z = rowToZ(row);
+    obj.position.set(x, 0.02, z);
+    this.dynamic.add(obj);
+    const u = { type, def, obj, col, row, x, z, hp: def.hp, age: 0, timer: def.first ?? 0.6, recoil: 0, flash: 0, pulse: 0, phase: Math.random() * 6 };
+    this.units.push(u);
+    this.grid[row][col] = u;
+    this.fx.dust(v1.set(x, 0.15, z), 9);
+    this.audio.plant();
+    if (type === 'petasan') this.audio.fuse();
+    this.clearSelection();
+    this.hooks.hud(this);
+  }
+
+  dig({ col, row }) {
+    const u = this.grid[row][col];
+    if (!u) return this.audio.deny();
+    this.removeUnit(u);
+    this.fx.dust(v1.set(u.x, 0.2, u.z), 12);
+    this.audio.dig();
+    this.clearSelection();
+  }
+
+  removeUnit(u) {
+    u.dead = true;
+    this.grid[u.row][u.col] = null;
+    this.dynamic.remove(u.obj);
+    u.obj.userData.dispose();
+  }
+
+  collect(orb) {
+    orb.taken = true; orb.age = 0; orb.from = orb.obj.position.clone();
+    this.energy += ORB_VALUE;
+    this.fx.sparkle(orb.obj.position);
+    this.audio.collect();
+    this.hooks.hud(this, true);
+  }
+
+  dropOrb(x, z, y, ground = 0.75) {
+    const obj = createOrb();
+    obj.position.set(x, y, z);
+    this.dynamic.add(obj);
+    this.orbs.push({ obj, age: 0, ground, vy: y > 4 ? 0 : 3.6, sky: y > 4, taken: false });
+  }
+
+  spawnGhost(type, row = Math.floor(Math.random() * ROWS)) {
+    const def = GHOSTS[type], obj = createGhost(type), z = rowToZ(row);
+    obj.position.set(SPAWN_X + Math.random() * 0.8, 0, z);
+    obj.scale.setScalar(GHOST_SCALE * (def.scale || 1));
+    this.dynamic.add(obj);
+    const g = { type, def, obj, row, x: obj.position.x, z, hp: def.hp, slow: 0, flash: 0, phase: Math.random(), dying: 0, biting: false };
+    this.ghosts.push(g);
+    this.hooks.label(g); // nama dan bendera negara asal
+    if (def.immuneToUstad) {
+      if (!this.invaded) {
+        this.invaded = true;
+        this.audio.wave();
+        this.hooks.notice('Hantu Asia Tenggara Datang!', 'Ustad Gak Bisa Mendoakan (Kendala Bahasa) — Andalkan Pertahanan Level 1!', true);
+      }
+    }
+    return g;
+  }
+
+  // source: 'ustad', 'biksu', atau kosong untuk unit pertahanan
+  hurtGhost(g, dmg, slow = 0, source = '') {
+    if (g.dying || (source === 'ustad' && g.def.immuneToUstad)) return;
+    g.hp -= dmg; g.flash = 1; g.flashColor = source ? BLESSED : FLASH;
+    if (source === 'ustad') g.prayed = true;
+    if (source === 'biksu') g.sealed = true;
+    if (slow) g.slow = max(g.slow, slow); // memperbarui durasi, tidak menumpuk
+    if (!source) this.audio.hit();
+    if (g.hp <= 0) {
+      g.dying = 0.001;
+      this.killed++;
+      v1.set(g.x, 1, g.z);
+      if (g.prayed || g.sealed) { this.fx.bless(v1); this.audio.bless(); if (g.prayed) this.addPrayed(); } else { this.fx.spirit(v1); this.audio.ghostDie(); }
+      this.hooks.hud(this);
+    }
+  }
+
+  explode(u) {
+    this.removeUnit(u);
+    this.fx.explode(v1.set(u.x, 0.7, u.z));
+    this.audio.explode();
+    for (const g of this.ghosts) {
+      if (abs(g.row - u.row) <= 1 && abs(g.x - u.x) <= TILE * 1.5) this.hurtGhost(g, u.def.damage);
+    }
+  }
+
+  startWave() {
+    this.wave++; this.waveAge = 0;
+    const w = WAVES[this.wave], pool = Object.entries(w.list).flatMap(([t, n]) => Array(n).fill(t));
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    if (this.wave === 0) pool.sort((a, b) => (a === 'tuyul') - (b === 'tuyul')); // pocong lambat dulu
+    this.queue = [...pool, ...w.boss, ...w.late];
+    this.spawnTimer = 0.5;
+    this.lastRow = -1;
+    this.audio.wave();
+    this.hooks.notice(`Wave ${this.wave + 1}: ${w.title}`, this.wave === WAVES.length - 1 ? 'Gelombang terakhir. Bertahanlah sampai subuh!' : 'Hantu mulai berdatangan');
+    if (!this.ustad && this.wave >= USTAD.wave - 1) this.spawnUstad();
+    if (!this.biksu && this.wave >= BIKSU.wave - 1) this.spawnBiksu();
+    this.hooks.hud(this);
+  }
+
+  // ---------- Ustad ----------
+  spawnUstad() {
+    const obj = createUstadModel();
+    this.dynamic.add(obj);
+    // glow, tint, dan aura bergerak halus menuju nilai level saat ini
+    this.ustad = { obj, level: 1, prayedCount: 0, age: 0, timer: 2.2, burst: 0, burstTimer: 0, cast: 0, confused: 0, surge: 0, aura: 0, glow: 0, light: 0 };
+    this.updateUstad(0);
+    this.hooks.ustad(this.ustad);
+    this.hooks.notice('Ustad turun ke teras', 'Doanya akan menenangkan hantu yang mendekat');
+  }
+
+  addPrayed() {
+    const u = this.ustad;
+    if (!u) return;
+    u.prayedCount++;
+    const next = USTAD.levels[u.level];
+    if (next && u.prayedCount >= next.need) {
+      u.level++; u.surge = 1;
+      this.fx.halo(u.obj.position, next.aura);
+      this.audio.levelUp();
+      this.hooks.notice(`Ustad Naik ke Level ${u.level}!`, next.text);
+    }
+    this.hooks.ustad(u);
+  }
+
+  // Target doa: hantu lokal terdekat didahulukan. Hantu yang kebal hanya diincar
+  // kalau tidak ada hantu lokal dalam jangkauan (dan doanya akan memantul).
+  prayerTarget(x, z, range) {
+    return this.nearestGhost(x, z, range, false) || this.nearestGhost(x, z, range, true);
+  }
+
+  nearestGhost(x, z, range, immune) {
+    let best = null, bd = range;
+    for (const g of this.ghosts) {
+      if (g.dying || g.x > SPAWN_X || g.def.immuneToUstad !== immune) continue;
+      const d = Math.hypot(g.x - x, g.z - z);
+      if (d < bd) { bd = d; best = g; }
+    }
+    return best;
+  }
+
+  updateUstad(dt) {
+    const u = this.ustad, lv = USTAD.levels[u.level - 1], { parts } = u.obj.userData, t = this.time;
+    u.age += dt; u.timer -= dt; u.burstTimer -= dt;
+    u.cast = max(0, u.cast - dt * 3.2); u.confused = max(0, u.confused - dt * 0.9); u.surge = max(0, u.surge - dt * 0.7);
+    const ease = 1 - Math.exp(-3 * dt), walk = min(1, u.age / 1.7);
+    u.aura += (lv.aura - u.aura) * ease * (walk < 1 ? 0 : 1);
+    u.glow += (lv.glow - u.glow) * ease; u.light += (lv.light - u.light) * ease;
+
+    // berjalan dari pintu ke anak tangga teras
+    const k = walk * walk * (3 - 2 * walk);
+    u.obj.position.set(USTAD.x - 2.3 * (1 - k), USTAD.y + 0.04 * (1 - k) + (walk < 1 ? abs(sin(walk * 14)) * 0.05 : 0), USTAD.z);
+
+    // menengadahkan tangan dan mengangguk; tangan kanan mengayun saat melepas doa
+    const c = u.cast * u.cast, breathe = sin(t * 1.6);
+    parts.armL.rotation.set(-1.25 + breathe * 0.08, 0, 0.3);
+    parts.armR.rotation.set(-1.25 + breathe * 0.08 - c * 0.75, 0, -0.3 + c * 0.25);
+    parts.head.rotation.x = 0.16 + sin(t * 1.6 - 0.6) * 0.09 - c * 0.22;
+    parts.head.rotation.z = min(1, u.confused * 2) * 0.32; // miring kebingungan
+    parts.body.rotation.x = -c * 0.12; parts.body.position.y = breathe * 0.012;
+    parts.tasbih.rotation.x = 1.25 + sin(t * 2.1) * 0.14;
+
+    const pulse = 1 + sin(t * 2.4) * 0.1 + u.surge * 0.8 + c * 0.25, gold = min(1, (u.level - 1) / 2);
+    parts.aura.scale.setScalar(max(0.01, u.aura * (1 + sin(t * 1.7) * 0.03 + u.surge * 0.35)));
+    parts.aura.rotation.y += dt * (0.25 + u.level * 0.12);
+    parts.ring.material.emissive.lerpColors(EMERALD, GOLD, gold);
+    parts.ring.material.emissiveIntensity = u.glow * pulse;
+    parts.disc.material.emissive.copy(parts.ring.material.emissive);
+    parts.disc.material.emissiveIntensity = u.glow * 0.2 * pulse;
+    this.ustadLight.position.set(u.obj.position.x + 1.1, 1.3, u.obj.position.z + 1.2);
+    this.ustadLight.color.copy(parts.ring.material.emissive);
+    this.ustadLight.intensity = u.light * (1 + u.surge * 0.8 + c * 0.2);
+    if (u.level >= 3 && Math.random() < dt * 9) {
+      const a = Math.random() * PI * 2;
+      this.fx.fire.emit({ x: u.obj.position.x + cos(a) * u.aura, y: 0.65, z: u.obj.position.z + sin(a) * u.aura, vx: 0, vy: 0.9, vz: 0, r: 0.9, g: 0.65, b: 0.2, size: 0.13, life: 1.4 });
+    }
+
+    if (walk < 1) return;
+    if (u.timer <= 0 && this.prayerTarget(USTAD.x, USTAD.z, lv.range)) { u.timer = lv.interval; u.burst = lv.burst; u.burstTimer = 0; }
+    if (u.burst > 0 && u.burstTimer <= 0) {
+      const target = this.prayerTarget(USTAD.x, USTAD.z, lv.range);
+      u.burst = target ? u.burst - 1 : 0; u.burstTimer = 0.17;
+      if (target) this.pray(u, lv, target);
+    }
+  }
+
+  pray(u, lv, target) {
+    const obj = createProjectile('doa');
+    obj.position.set(USTAD.x + 0.6, USTAD.y + 1.6, USTAD.z + 0.2);
+    obj.scale.setScalar(lv.size);
+    this.dynamic.add(obj);
+    this.shots.push({ obj, prayer: true, target, lv, age: 0, trail: 0 });
+    u.cast = 1;
+    this.audio.pray();
+  }
+
+  updatePrayer(s, dt) {
+    const p = s.obj.position;
+    s.age += dt;
+    if (s.bounce) { // memantul balik lalu padam
+      s.bounce.y -= 9 * dt; p.addScaledVector(s.bounce, dt);
+      s.obj.scale.setScalar(max(0.01, s.lv.size * (1 - s.age / 0.7)));
+      if (s.age >= 0.7) s.gone = true;
+      return;
+    }
+    if (s.target.dying || s.target.gone) s.target = this.prayerTarget(p.x, p.z, 7);
+    if (!s.target || s.age > 5) { s.gone = true; return this.fx.prayHit(p); }
+    const g = s.target, step = 10 * dt;
+    v2.set(g.x, g.obj.position.y + g.def.height * 0.55, g.obj.position.z).sub(p);
+    const d = v2.length();
+    if (d <= step + 0.35) {
+      if (g.def.immuneToUstad) return this.deflectPrayer(s, g);
+      s.gone = true;
+      this.fx.prayHit(p);
+      if (s.lv.push) g.push = s.lv.push * (g.type === 'genderuwo' ? 0.4 : 1);
+      return this.hurtGhost(g, s.lv.damage, s.lv.slow, 'ustad');
+    }
+    p.addScaledVector(v2, step / d);
+    s.obj.scale.setScalar(s.lv.size * (1 + sin(s.age * 18) * 0.08));
+    s.trail -= dt;
+    if (s.trail <= 0) { s.trail = 0.035; this.fx.burst(this.fx.fire, 1, p, [0.8, 0.68, 0.28], { size: 0.17 * s.lv.size, speed: 0.25, up: 0.15, spread: 0.06, life: 0.55 }); }
+  }
+
+  deflectPrayer(s, g) {
+    s.age = 0;
+    s.bounce = new THREE.Vector3(-3.6 - Math.random() * 1.5, 3.4, (Math.random() - 0.5) * 4);
+    this.fx.deflect(s.obj.position);
+    this.audio.bonk();
+    if (this.ustad) this.ustad.confused = 1;
+    if (this.time - (g.lastShrug ?? -9) > 1) { // satu teks per hantu per detik
+      g.lastShrug = this.time;
+      this.hooks.shrug(g, Math.random() < 0.5 ? 'Beda Bahasa!' : 'Gak Mempan!');
+    }
+  }
+
+  // ---------- Biksu ----------
+  spawnBiksu() {
+    const obj = createBiksuModel();
+    this.dynamic.add(obj);
+    this.biksu = { obj, def: { height: 2.1 }, age: 0, timer: 0, cast: 0, surge: 1, target: null, nag: 5 };
+    this.updateBiksu(0);
+    this.audio.gong();
+    this.hooks.guards(this);
+    this.hooks.notice('Biksu Tiba!', 'Tarik garis dari Biksu ke hantu Asia Tenggara untuk mengalahkannya.');
+  }
+
+  lockTarget(g) {
+    const b = this.biksu;
+    if (!b || g.dying || g.gone || g.def.origin !== 'SEA') return false;
+    b.target = g; b.surge = 1; b.timer = min(b.timer, 0.1);
+    this.audio.gong(true);
+    this.fx.sealHit(v1.set(g.x, 0.5, g.z));
+    return true;
+  }
+
+  // Dipanggil tiap bingkai karena hantu tetap bergerak walau penunjuk diam.
+  updateDrag() {
+    const d = this.drag;
+    this.beam.visible = !!d; this.aimRing.visible = false;
+    if (d) {
+      const ray = this.aimDrag(), aspect = innerWidth / innerHeight;
+      // hantu terdekat dalam ruang layar, dengan toleransi ramah jari
+      const reach = max(0.075, 80 / innerHeight);
+      let best = null, bd = reach;
+      for (const g of this.ghosts) {
+        if (g.dying) continue;
+        v2.set(g.obj.position.x, g.obj.position.y + g.def.height * 0.5, g.obj.position.z).project(this.camera);
+        const dist = Math.hypot((v2.x - d.ndc.x) * aspect, v2.y - d.ndc.y);
+        if (dist < bd) { bd = dist; best = g; }
+      }
+      d.target = best;
+      const ok = best?.def.origin === 'SEA', p = this.beam.position.set(BIKSU.x + 0.35, BIKSU.y + 1.35, BIKSU.z + 0.15);
+      if (best) v2.set(best.obj.position.x, best.obj.position.y + best.def.height * 0.5, best.obj.position.z);
+      else {
+        // tanpa target, ujung garis mengikuti penunjuk pada ketinggian dada
+        const t = ray.direction.y < -0.05 ? (0.9 - ray.origin.y) / ray.direction.y : 30;
+        v2.copy(ray.direction).multiplyScalar(min(t, 60)).add(ray.origin);
+      }
+      const len = max(0.01, p.distanceTo(v2)), { core, halo } = this.beam.userData;
+      this.beam.lookAt(v2);
+      const w = ok ? 1.5 + sin(this.time * 14) * 0.2 : 1;
+      this.beam.scale.set(w, w, len);
+      core.emissive.copy(ok ? BEAM_LOCK : best ? BEAM_BAD : BEAM_IDLE); core.emissiveIntensity = ok ? 6 : best ? 1 : 2.2;
+      halo.color.copy(core.emissive); halo.opacity = ok ? 0.4 : 0.15;
+      if (ok) this.placeRing(this.aimRing, best, 5, 1.12);
+    }
+    const t = this.biksu?.target;
+    this.lockRing.visible = !!t && !t.dying && !t.gone;
+    if (this.lockRing.visible) this.placeRing(this.lockRing, t, 3, 0.92);
+  }
+
+  placeRing(ring, g, glow, size) {
+    ring.visible = true;
+    ring.position.set(g.obj.position.x, 0.07, g.obj.position.z);
+    ring.rotation.y = this.time * 1.4;
+    ring.scale.setScalar(size * (g.def.scale || 1) * (1 + sin(this.time * 6) * 0.05));
+    ring.material.emissiveIntensity = glow;
+  }
+
+  endDrag(commit) {
+    const d = this.drag;
+    if (!d) return;
+    if (commit) {
+      this.updateDrag();
+      if (d.target && !this.lockTarget(d.target)) { this.audio.deny(); this.hooks.shrug(d.target, 'Itu urusan Ustad!'); }
+    }
+    this.drag = null;
+    this.controls.enabled = true;
+    this.beam.visible = this.aimRing.visible = false;
+    this.canvas.style.cursor = 'default';
+  }
+
+  updateBiksu(dt) {
+    const b = this.biksu, { parts } = b.obj.userData, t = this.time;
+    b.age += dt; b.timer -= dt;
+    b.cast = max(0, b.cast - dt * 2.6); b.surge = max(0, b.surge - dt * 0.8);
+    const walk = min(1, b.age / 1.9), k = walk * walk * (3 - 2 * walk);
+    b.obj.position.set(BIKSU.x - 2.3 * (1 - k), BIKSU.y + 0.04 * (1 - k) + (walk < 1 ? abs(sin(walk * 14)) * 0.05 : 0), BIKSU.z);
+    if (b.target && (b.target.dying || b.target.gone)) b.target = null;
+
+    // tangan menangkup di dada; tongkat terangkat saat garis ditarik dan mengayun saat menembak
+    const breathe = sin(t * 1.4), c = b.cast * b.cast, ready = this.drag ? 0.8 : b.target ? 0.35 : 0;
+    parts.armL.rotation.set(-1.1 + breathe * 0.04 - c * 0.15, 0, 0.42);
+    parts.armR.rotation.set(-1.0 + breathe * 0.04 - ready * 0.35 - c * 0.7, 0, -0.38 + ready * 0.3 + c * 0.2);
+    parts.staff.rotation.x = 1.0 - ready * 0.1 + c * 0.55;
+    parts.head.rotation.x = 0.13 + sin(t * 1.4 - 0.5) * 0.05 - ready * 0.12;
+    parts.body.rotation.x = c * 0.1; parts.body.position.y = breathe * 0.01;
+    const waiting = !b.target && !this.drag && this.ghosts.some((g) => !g.dying && g.def.origin === 'SEA' && g.x < FIRE_X);
+    const call = waiting ? 0.5 + 0.5 * sin(t * 6) : 0; // aura berkedip mengajak pemain menarik garis
+    parts.aura.scale.setScalar(BIKSU.aura * k * (1 + b.surge * 0.35 + call * 0.12 + sin(t * 1.6) * 0.03) + 0.01);
+    parts.aura.rotation.y -= dt * (b.target ? 1.3 : 0.35);
+    parts.ring.material.emissiveIntensity = BIKSU.glow * (1 + b.surge * 0.9 + call * 0.8 + c * 0.3);
+
+    if (walk < 1) return;
+    if (waiting) {
+      b.nag -= dt;
+      if (b.nag <= 0) { b.nag = 6; this.hooks.shrug(b, 'Tarik garis!'); }
+    } else b.nag = 2.5;
+    if (b.target && b.timer <= 0) {
+      b.timer = BIKSU.interval; b.cast = 1;
+      const obj = createProjectile('mantra');
+      obj.position.set(BIKSU.x + 0.6, BIKSU.y + 1.5, BIKSU.z + 0.2);
+      this.dynamic.add(obj);
+      this.shots.push({ obj, mantra: true, target: b.target, age: 0, trail: 0 });
+      this.audio.mantra();
+    }
+  }
+
+  updateMantra(s, dt) {
+    const p = s.obj.position, g = s.target, step = 13 * dt;
+    s.age += dt;
+    if (g.dying || g.gone || s.age > 5) { s.gone = true; return this.fx.sealHit(p); }
+    v2.set(g.obj.position.x, g.obj.position.y + g.def.height * 0.5, g.obj.position.z).sub(p);
+    const d = v2.length();
+    if (d <= step + 0.35) { s.gone = true; this.fx.sealHit(p); return this.hurtGhost(g, BIKSU.damage, BIKSU.slow, 'biksu'); }
+    p.addScaledVector(v2, step / d);
+    s.obj.rotation.x += dt * 9;
+    s.trail -= dt;
+    if (s.trail <= 0) { s.trail = 0.035; this.fx.burst(this.fx.fire, 1, p, [0.9, 0.42, 0.1], { size: 0.2, speed: 0.25, up: 0.1, spread: 0.06, life: 0.5 }); }
+  }
+
+  // ---------- Simulasi ----------
+  update(dt) {
+    for (const t of UNIT_ORDER) this.cooldowns[t] = max(0, this.cooldowns[t] - dt);
+    this.updateWaves(dt);
+    this.skyTimer -= dt;
+    if (this.skyTimer <= 0) { this.skyTimer = SKY_ORB_INTERVAL; this.dropOrb(colToX(Math.floor(Math.random() * 7)), rowToZ(Math.floor(Math.random() * ROWS)), 8); }
+    if (this.ustad) this.updateUstad(dt);
+    if (this.biksu) this.updateBiksu(dt);
+    this.units.forEach((u) => u.dead || this.updateUnit(u, dt));
+    this.shots.forEach((s) => this.updateShot(s, dt));
+    this.ghosts.forEach((g) => this.updateGhost(g, dt));
+    this.orbs.forEach((o) => this.updateOrb(o, dt));
+    this.units = this.units.filter((u) => !u.dead);
+    for (const key of ['shots', 'orbs', 'ghosts']) {
+      this[key] = this[key].filter((e) => {
+        if (!e.gone) return true;
+        this.dynamic.remove(e.obj);
+        if (key === 'ghosts') e.obj.userData.dispose();
+        return false;
+      });
+    }
+    if (this.wave === WAVES.length - 1 && !this.queue.length && !this.ghosts.length) {
+      this.endTimer += dt;
+      if (this.endTimer > 0.8) this.finish(true);
+    }
+  }
+
+  updateWaves(dt) {
+    this.waveAge += dt;
+    if (this.queue.length) {
+      this.spawnTimer -= dt;
+      if (this.spawnTimer <= 0) {
+        let row;
+        do row = Math.floor(Math.random() * ROWS); while (row === this.lastRow);
+        this.lastRow = row;
+        this.spawnGhost(this.queue.shift(), row);
+        this.spawnTimer = WAVES[this.wave].gap * (0.8 + Math.random() * 0.4);
+        if (!this.queue.length) this.nextWave = 25;
+      }
+    } else if (this.wave < WAVES.length - 1) {
+      if (this.wave >= 0 && !this.ghosts.length) this.nextWave = min(this.nextWave, 5);
+      this.nextWave -= dt;
+      if (this.nextWave <= 0) this.startWave();
+    }
+  }
+
+  updateUnit(u, dt) {
+    const { obj, def } = u, { parts, tintable } = obj.userData;
+    u.age += dt; u.timer -= dt;
+    u.recoil = max(0, u.recoil - dt * 5); u.flash = max(0, u.flash - dt * 5); u.pulse = max(0, u.pulse - dt * 1.2);
+    // muncul dari tanah dengan sedikit pantulan
+    const k = min(1, u.age / 0.35), pop = k < 1 ? 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2 : 1;
+    obj.scale.setScalar(max(0.01, pop));
+    const t = this.time + u.phase;
+
+    if (u.type === 'melati') {
+      const charge = max(0, 1 - u.timer / 1.5); // berdenyut menjelang panen
+      parts.petal.emissiveIntensity = 0.3 + charge * (0.7 + 0.35 * sin(t * 12)) + u.pulse * 1.4;
+      parts.blooms.forEach((b, i) => b.scale.setScalar(1 + 0.04 * sin(t * 2 + i) + charge * 0.1 + u.pulse * 0.2));
+      parts.plant.rotation.z = sin(t * 1.3) * 0.05;
+      if (u.timer <= 0) { u.timer = def.interval; u.pulse = 1; this.dropOrb(u.x + 0.55, u.z + 0.45, 1.4); }
+    } else if (u.type === 'bambu' || u.type === 'kendi') {
+      const r = u.recoil * u.recoil;
+      if (u.type === 'bambu') {
+        parts.barrel.position.x = 0.05 - r * 0.38;
+        parts.canes.rotation.z = r * 0.13 + sin(t * 1.1) * 0.02;
+      } else {
+        parts.body.rotation.z = r * 0.24;
+        parts.body.scale.set(1 + r * 0.1, 1 - r * 0.12 + sin(t * 2) * 0.01, 1 + r * 0.1);
+      }
+      if (u.timer <= 0 && this.ghosts.some((g) => !g.dying && g.row === u.row && g.x > u.x - 0.3 && g.x < FIRE_X)) {
+        u.timer = def.interval; u.recoil = 1;
+        this.shoot(u);
+      }
+    } else if (u.type === 'bawang') {
+      const hurt = u.hp / def.hp < 0.5;
+      parts.cracks.visible = hurt; parts.shell.visible = !hurt;
+      parts.body.scale.set(1 + sin(t * 2) * 0.012 + u.flash * 0.05, 1 - sin(t * 2) * 0.012 - u.flash * 0.05, 1);
+    } else if (u.type === 'petasan') {
+      const f = min(1, u.age / def.fuse);
+      parts.spark.scale.setScalar(1 + 0.5 * sin(t * 50));
+      parts.body.scale.setScalar(1 + f * f * 0.28 + sin(t * 40) * 0.02 * f);
+      parts.spark.getWorldPosition(v1);
+      this.fx.fuse(v1);
+      if (f >= 1) return this.explode(u);
+    }
+    const dark = u.type === 'bawang' && u.hp / def.hp < 0.5;
+    for (const m of tintable) {
+      m.color.copy(m.userData.base);
+      if (dark) m.color.multiply(CHARRED);
+      m.emissive.copy(m.userData.baseEmissive).lerp(FLASH, u.flash * 0.25);
+    }
+  }
+
+  shoot(u) {
+    const water = u.type === 'kendi', obj = createProjectile(u.type);
+    obj.position.set(u.x + (water ? 1 : 0.8), water ? 1.02 : 0.84, u.z);
+    this.dynamic.add(obj);
+    this.shots.push({ obj, water, row: u.row, x: obj.position.x, speed: water ? 8.5 : 12, damage: u.def.damage, slow: u.def.slow || 0, trail: 0 });
+    water ? this.audio.splash() : this.audio.bamboo();
+  }
+
+  updateShot(s, dt) {
+    if (s.prayer) return this.updatePrayer(s, dt);
+    if (s.mantra) return this.updateMantra(s, dt);
+    const prev = s.x;
+    s.x += s.speed * dt;
+    s.obj.position.x = s.x;
+    if (s.water) {
+      const w = sin(this.time * 22) * 0.12;
+      s.obj.scale.set(1.12 + w, 1 - w, 1 - w);
+      s.trail -= dt;
+      if (s.trail <= 0) { s.trail = 0.05; this.fx.burst(this.fx.fire, 1, s.obj.position, [0.1, 0.34, 0.5], { size: 0.13, speed: 0.5, gravity: 5, up: 0, life: 0.4 }); }
+    } else s.obj.rotation.x += dt * 14;
+    let hit = null;
+    for (const g of this.ghosts) if (!g.dying && g.row === s.row && g.x + 0.35 >= prev && g.x - 0.35 <= s.x && (!hit || g.x < hit.x)) hit = g;
+    if (hit) {
+      s.gone = true;
+      v2.set(hit.x - 0.3, min(s.obj.position.y, hit.def.height * 0.7), hit.z);
+      s.water ? this.fx.splash(v2) : this.fx.splinter(v2);
+      this.hurtGhost(hit, s.damage, s.slow);
+    } else if (s.x > SPAWN_X + 2) s.gone = true;
+  }
+
+  updateGhost(g, dt) {
+    const { obj, def } = g, { parts, tintable } = obj.userData;
+    g.flash = max(0, g.flash - dt * 6); g.slow = max(0, g.slow - dt);
+    for (const m of tintable) {
+      m.color.copy(m.userData.base);
+      m.emissive.copy(m.userData.baseEmissive).lerp(g.flashColor || FLASH, g.flash * 0.3);
+      if (g.slow) { m.color.lerp(COLD, 0.45); m.emissive.lerp(COLD, 0.06); }
+    }
+    if (g.dying) {
+      g.dying += dt;
+      const k = min(1, g.dying / (g.prayed || g.sealed ? 1.3 : 0.7));
+      if (g.prayed || g.sealed) {
+        // ditenangkan: melayang naik sambil memudar menjadi cahaya
+        obj.position.y += dt * (0.6 + k * 1.6);
+        for (const m of tintable) m.emissive.lerp(BLESSED, k * 0.5);
+        obj.scale.setScalar(max(0.01, GHOST_SCALE * (def.scale || 1) * (1 - k ** 3)));
+        if (k >= 1) g.gone = true;
+        return;
+      }
+      obj.rotation.z = -k * 1.3; obj.position.y = k * 0.5;
+      obj.scale.setScalar(max(0.01, GHOST_SCALE * (def.scale || 1) * (1 - k * k)));
+      if (k >= 1) g.gone = true;
+      return;
+    }
+
+    const rate = g.slow ? 0.5 : 1;
+    let target = null;
+    for (const u of this.units) if (!u.dead && u.row === g.row && u.type !== 'petasan' && g.x - u.x < (def.reach || 1.05) && g.x - u.x > -0.6) target = u;
+    g.biting = !!target;
+    let step = def.speed * TILE * rate * dt;
+    if (g.push) { // dorongan doa, dihaluskan selama beberapa bingkai
+      const back = min(g.push, dt * 2.2);
+      g.push -= back; g.x = min(SPAWN_X, g.x + back);
+    }
+    g.phase += dt * rate;
+
+    if (g.type === 'pocong') {
+      // lompatan parabola: hanya maju saat di udara
+      const T = 1.0, air = 0.6, before = Math.floor((g.phase - dt * rate) / T), p = (g.phase / T) % 1;
+      if (Math.floor(g.phase / T) > before) g.landed = false;
+      const q = min(1, p / air), y = 4 * q * (1 - q);
+      obj.position.y = y * (target ? 0.22 : 0.62);
+      parts.body.rotation.x = (p < air ? cos(q * PI) * -0.13 : 0) + (target ? y * 0.3 : 0);
+      const squash = p > air ? sin(((p - air) / (1 - air)) * PI) * 0.13 : 0;
+      parts.body.scale.set(1 + squash, 1 - squash, 1 + squash);
+      if (p >= air && !g.landed) { g.landed = true; this.fx.dust(v1.set(g.x, 0.1, g.z), 4); }
+      step = p < air ? step / air : 0;
+    } else if (g.type === 'aswang') {
+      // derap empat kaki; menerkam saat menyerang
+      const w = g.phase * (target ? 7 : 16), a = target ? 0.2 : 0.85;
+      parts.legs.forEach((l, i) => { l.rotation.x = sin(w + (i < 2 ? 0 : 2.4) + (i % 2) * 0.5) * a; });
+      const lunge = target ? max(0, sin(g.phase * 9)) : 0;
+      parts.body.position.y = target ? 0 : abs(sin(w * 0.5)) * 0.14;
+      parts.torso.rotation.x = target ? -lunge * 0.3 : sin(w) * 0.1;
+      if (target) { parts.legs[0].rotation.x = -lunge * 1.3; parts.legs[1].rotation.x = -lunge * 1.1; }
+      parts.head.rotation.x = 0.1 + lunge * 0.4 - parts.torso.rotation.x * 0.6;
+      parts.eyes.material.emissiveIntensity = 7 + sin(this.time * 7) * 1.5;
+    } else if (g.type === 'mada') {
+      const w = g.phase * 2;
+      obj.position.y = 0.05 + sin(w) * 0.04;
+      parts.body.rotation.z = sin(w * 0.9) * 0.09;
+      parts.head.rotation.z = -sin(w * 0.9 - 0.5) * 0.14; parts.head.rotation.x = 0.15;
+      parts.hair.rotation.x = 0.03 + sin(w - 0.7) * 0.03;
+      const reach = target ? sin(g.phase * 8) * 0.5 : sin(w) * 0.1;
+      parts.armL.rotation.x = (target ? -1.4 : -0.75) + reach; parts.armR.rotation.x = (target ? -1.4 : -0.9) - reach;
+      g.puff = (g.puff || 0) - dt;
+      if (g.puff <= 0) { g.puff = 0.16; this.fx.mist(v1.set(g.x, 0.6 + Math.random(), g.z)); this.fx.drip(v1); }
+    } else if (g.type === 'tuyul' || g.type === 'phipop') {
+      if (g.type === 'phipop') { g.puff = (g.puff || 0) - dt; if (g.puff <= 0) { g.puff = 0.12; this.fx.gloom(v1.set(g.x + 0.25, 0.7, g.z)); } }
+      const w = g.phase * (target ? 9 : 15), a = target ? 0.25 : 0.95;
+      parts.legL.rotation.x = sin(w) * a; parts.legR.rotation.x = -sin(w) * a;
+      parts.armL.rotation.x = target ? -1.4 + sin(w * 1.6) * 0.5 : -sin(w) * a - 0.4;
+      parts.armR.rotation.x = target ? -1.4 - sin(w * 1.6) * 0.5 : sin(w) * a - 0.4;
+      parts.body.position.y = abs(sin(w)) * 0.09;
+      parts.body.rotation.z = sin(w) * 0.07;
+      parts.head.rotation.z = -sin(w * 0.5) * 0.12;
+    } else if (g.type === 'kuntilanak') {
+      const w = g.phase * 2.2;
+      obj.position.y = 0.42 + sin(w) * 0.17;
+      obj.position.z = g.z + sin(w * 0.6) * 0.14;
+      parts.body.rotation.x = 0.1 + sin(w * 0.8) * 0.05; parts.body.rotation.z = sin(w * 0.7) * 0.07;
+      parts.hair.rotation.x = 0.1 + sin(w * 0.9 - 0.8) * 0.09; parts.hair.rotation.z = sin(w * 0.7 - 1) * 0.06;
+      parts.dress.rotation.y = sin(w * 0.5) * 0.2;
+      const reach = target ? sin(g.phase * 9) * 0.45 : sin(w) * 0.12;
+      parts.armL.rotation.x = -1.25 + reach; parts.armR.rotation.x = -1.25 - reach;
+    } else if (g.type === 'krasue' || g.type === 'penanggal') {
+      const zig = g.type === 'penanggal', w = g.phase * (zig ? 3.4 : 2.4);
+      obj.position.y = zig ? 0.22 + sin(w * 1.3) * 0.09 : 0.3 + sin(w) * 0.27;
+      obj.position.z = g.z + (zig ? Math.asin(sin(w)) * 0.32 : 0); // gelombang segitiga = zigzag
+      parts.body.rotation.z = zig ? cos(w) * 0.16 : sin(w * 0.6) * 0.06;
+      parts.head.rotation.x = target ? -0.1 + sin(g.phase * 12) * 0.32 : 0.06 + sin(w) * 0.06;
+      parts.hair.rotation.x = 0.14 + sin(w - 0.9) * 0.1;
+      parts.trail.rotation.x = 0.2 + sin(w - 1.1) * 0.16; parts.trail.rotation.z = sin(w * 0.8 - 0.7) * 0.17;
+      if (zig) parts.aura.scale.setScalar(2.3 + sin(this.time * 3) * 0.15);
+    } else if (g.type === 'manananggal') {
+      const w = g.phase * 9, flap = sin(w);
+      obj.position.y = 0.3 + sin(w - 1.2) * 0.1;
+      parts.wingL.rotation.set(0, -flap * 0.75 + 0.15, -flap * 0.42); parts.wingR.rotation.set(0, flap * 0.75 - 0.15, flap * 0.42);
+      parts.torso.rotation.x = target ? 0.25 + sin(g.phase * 10) * 0.2 : 0.38;
+      parts.head.rotation.x = -0.3; parts.hair.rotation.x = 0.35 + flap * 0.06;
+      const claw = target ? sin(g.phase * 10) * 0.6 : sin(w * 0.3) * 0.1;
+      parts.armL.rotation.x = -1.2 + claw; parts.armR.rotation.x = -1.2 - claw;
+    } else if (g.type === 'maenak') {
+      const w = g.phase * 1.5;
+      obj.position.y = 0.16 + sin(w) * 0.05;
+      parts.body.rotation.z = sin(w * 0.7) * 0.03;
+      parts.head.rotation.z = sin(w * 0.6) * 0.1; parts.hair.rotation.x = 0.05 + sin(w - 0.8) * 0.05;
+      // lengan memanjang sampai menyentuh unit yang diserang
+      const want = target ? max(0.9, g.x - target.x - 0.2) * (0.82 + 0.18 * sin(g.phase * 7)) : 0.62;
+      g.arm = (g.arm ?? 0.62) + (want - (g.arm ?? 0.62)) * min(1, dt * 6);
+      const lift = min(1, max(0, (g.arm - 0.62) * 3));
+      parts.arms.forEach((a, i) => {
+        const side = i ? 1 : -1;
+        a.joint.rotation.set(-0.12 - lift * 1.3, lift * -0.7, side * (0.14 - lift * 0.1) + sin(w + i) * 0.03);
+        a.sleeve.scale.y = g.arm; a.hand.position.y = -g.arm;
+      });
+    } else {
+      const w = g.phase * 2.8;
+      parts.legL.rotation.x = target ? 0 : sin(w) * 0.42; parts.legR.rotation.x = target ? 0 : -sin(w) * 0.42;
+      const slam = target ? -1.5 - sin(g.phase * 5) * 0.8 : 0;
+      parts.armL.rotation.x = target ? slam : -sin(w) * 0.32; parts.armR.rotation.x = target ? slam : sin(w) * 0.32;
+      parts.torso.rotation.x = 0.13 + (target ? sin(g.phase * 5) * 0.12 : 0); parts.torso.rotation.z = sin(w) * 0.05;
+      parts.body.position.y = abs(cos(w)) * 0.05;
+      parts.head.rotation.y = sin(g.phase * 0.9) * 0.2;
+      parts.eyes.material.emissiveIntensity = (g.type === 'hanturaya' ? 5 : 7) + sin(this.time * 4) * 1.2;
+    }
+
+    if (target) {
+      target.hp -= def.dps * rate * dt;
+      this.audio.chew();
+      if (Math.random() < dt * 5) target.flash = 1;
+      if (target.hp <= 0) { this.removeUnit(target); this.fx.dust(v1.set(target.x, 0.5, target.z), 12); this.audio.dig(); }
+    } else g.x -= step;
+    obj.position.x = g.x;
+    if (g.x < HOUSE_X) this.finish(false);
+  }
+
+  updateOrb(o, dt) {
+    const p = o.obj.position;
+    o.age += dt;
+    o.obj.rotation.y += dt * 1.6;
+    if (o.taken) {
+      // melayang ke penghitung energi di sudut kiri atas
+      const k = min(1, o.age / 0.45);
+      v2.set(-0.9, 0.86, 0.95).unproject(this.camera).sub(this.camera.position).normalize().multiplyScalar(this.fitDistance * 0.55).add(this.camera.position);
+      p.lerpVectors(o.from, v2, k * k * (3 - 2 * k));
+      o.obj.scale.setScalar(1 - k * 0.7);
+      if (k >= 1) o.gone = true;
+      return;
+    }
+    if (o.sky) { p.y = max(o.ground, p.y - 2.1 * dt); if (p.y === o.ground) { o.sky = false; o.rest = true; o.age = 0; } } else if (!o.rest) {
+      o.vy -= 11 * dt; p.y += o.vy * dt;
+      if (p.y <= o.ground && o.vy < 0) { p.y = o.ground; o.rest = true; }
+    } else p.y = o.ground + sin(this.time * 2.4 + p.x) * 0.09;
+    const left = ORB_LIFETIME - o.age;
+    o.obj.scale.setScalar(left < 3 && !o.sky ? 0.72 + 0.28 * abs(sin(left * 5)) : 1);
+    if (left <= 0 && !o.sky) o.gone = true;
+  }
+
+  // ---------- Tampilan ----------
+  // titik di atas kepala hantu dalam piksel layar, untuk label HTML
+  screenPoint(g) {
+    v1.set(g.obj.position.x, g.obj.position.y + g.def.height * GHOST_SCALE * (g.def.scale || 1) + 0.25, g.obj.position.z).project(this.camera);
+    return { x: ((v1.x + 1) / 2) * innerWidth, y: ((1 - v1.y) / 2) * innerHeight };
+  }
+
+  updateHighlight() {
+    const h = this.hover, on = h && this.state === 'playing' && !this.paused;
+    this.highlight.visible = !!on;
+    if (!on) return;
+    const taken = !!this.grid[h.row][h.col];
+    const color = this.shovel ? (taken ? 0xff8a4a : 0x8a7a6a) : this.selected ? (taken ? 0xd8483a : 0x9fe08a) : 0xbfd0e8;
+    this.hlFill.material.color.set(color).multiplyScalar(0.8); this.hlRing.material.color.set(color).multiplyScalar(0.8);
+    this.hlFill.material.opacity = this.selected || this.shovel ? 0.24 : 0.07;
+    this.hlRing.material.opacity = this.selected || this.shovel ? 0.75 + 0.2 * sin(this.time * 5) : 0.35;
+    this.highlight.position.x = colToX(h.col); this.highlight.position.z = rowToZ(h.row);
+  }
+
+  frame(now) {
+    requestAnimationFrame(this.frame);
+    const dt = min(0.05, max(0, (now - (this.lastFrame || now)) / 1000));
+    this.lastFrame = now;
+    if (!this.paused) {
+      this.time += dt;
+      if (this.state === 'playing') { this.update(dt); this.hooks.tick(this); }
+      this.env.update(this.time);
+      this.fx.update(dt);
+    }
+    this.updateHighlight();
+    this.controls.update();
+    this.updateDrag();
+    this.hooks.floats(this, this.paused ? 0 : dt);
+    // guncangan hanya offset sesaat, dikembalikan setelah render agar kamera tidak bergeser
+    const s = this.fx.shake ** 2 * 0.45, t = this.time;
+    const ox = sin(t * 71) * s, oy = sin(t * 93 + 1) * s;
+    this.camera.position.x += ox; this.camera.position.y += oy;
+    this.composer.render(dt);
+    this.camera.position.x -= ox; this.camera.position.y -= oy;
+  }
+}
+
+// Gambar kartu dirender dari model 3D yang sama lewat renderer sementara.
+export function renderThumbnails(size = 160) {
+  const jobs = [...UNIT_ORDER.map((t) => [t, createUnit, 1.1]), ...Object.keys(GHOSTS).map((t) => [t, createGhost, -1.3])];
+  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  r.setSize(size, size, false);
+  r.toneMapping = THREE.ACESFilmicToneMapping;
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 20), out = {};
+  const key = new THREE.DirectionalLight(0xffe2b8, 3.4);
+  key.position.set(3, 4, 4);
+  scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x4a3a2a, 2.2), key);
+  for (const [t, create, side] of jobs) {
+    const m = create(t);
+    scene.add(m);
+    const b = new THREE.Box3().setFromObject(m), c = b.getCenter(new THREE.Vector3()), rad = b.getSize(new THREE.Vector3()).length() / 2;
+    cam.position.set(c.x + rad * side, c.y + rad * 1.0, c.z + rad * 3.1); cam.lookAt(c);
+    r.render(scene, cam);
+    out[t] = r.domElement.toDataURL('image/png');
+    scene.remove(m); m.userData.dispose();
+  }
+  r.dispose(); r.forceContextLoss();
+  return out;
+}

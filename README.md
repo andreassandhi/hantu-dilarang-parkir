@@ -1,0 +1,83 @@
+# Hantu Dilarang Parkir!
+
+Tower defense 3D di browser bertema hantu Indonesia. Tahan empat wave hantu sebelum ada yang masuk ke rumah. Dibuat dengan Vite, Three.js, dan JavaScript biasa. Semua tekstur, model, dan suara dibuat lewat kode, tanpa file aset.
+
+## Menjalankan
+
+Butuh Node.js 22.12 atau lebih baru.
+
+```sh
+npm install
+npm run dev      # server pengembangan
+npm run build    # hasil produksi di dist/
+npm run preview  # cek hasil produksi
+```
+
+## Kontrol
+
+| Aksi | Mouse / keyboard | Layar sentuh |
+| --- | --- | --- |
+| Tanam unit, ambil Energi Melati | Klik kiri | Ketuk |
+| Pilih unit | Klik kartu atau `1` sampai `5` | Ketuk kartu |
+| Sekop | `S` | Tombol Sekop |
+| Batal memilih | Klik kanan atau `Esc` | Ketuk kartu lagi |
+| Putar kamera / zoom | Geser klik kanan / roda mouse | Dua jari |
+| Reset kamera | `R` | Tombol Reset Kamera |
+| Jeda / suara | `P` / `M` | Tombol di kanan bawah |
+
+Tombol **Kamera** mengaktifkan mode bebas: klik kiri memutar, klik kanan menggeser. Klik yang bergeser lebih dari 8 piksel tidak pernah dihitung sebagai aksi menanam.
+
+## Ustad
+
+Mulai Wave 2, Ustad berjaga otomatis di teras dan mendoakan hantu terdekat di baris mana pun. Hantu yang pernah terkena doanya lalu kalah, oleh siapa pun, dihitung sebagai "didoakan".
+
+| Level | Syarat | Kemampuan |
+| --- | --- | --- |
+| 1 | awal | jangkauan pendek, doa tunggal lemah |
+| 2 | 3 hantu | lebih kuat, cepat, dan jauh |
+| 3 | 7 hantu | tiga doa beruntun, memperlambat dan mendorong hantu |
+| 4 | 14 hantu | jangkauan seluruh halaman |
+
+Angkanya diatur di `USTAD` dalam `src/config.js`.
+
+## Hantu internasional
+
+Di akhir Wave 2 datang hantu Asia Tenggara: Krasue dan Mae Nak (Thailand), Penanggal (Malaysia), Manananggal (Filipina). Mereka kebal doa karena beda bahasa (`immuneToUstad: true`), jadi hanya unit pertahanan yang bisa mengalahkannya. Ustad mendahulukan hantu lokal, dan baru mencoba hantu internasional kalau tidak ada hantu lokal dalam jangkauan.
+
+## Biksu
+
+Mulai Wave 4, Biksu berdiri di samping Ustad dan khusus menangani hantu Asia Tenggara. Tekan Biksu, tarik garis cahaya ke hantu yang diincar, lalu lepas. Ia menyerang target itu sampai kalah atau sampai Anda memilih target lain. Selama garis ditarik, putaran kamera dimatikan. Wave ini membawa Phi Pop (Thailand), Aswang (Filipina), Ma Da (Vietnam), dan boss Hantu Raya (Malaysia).
+
+## Struktur
+
+```
+index.html            HUD dan layar menu
+vite.config.js        base relatif untuk hosting di subfolder
+src/main.js           titik masuk
+src/config.js         biaya, HP, kecepatan, dan isi wave
+src/game.js           renderer, bloom, kamera, input, simulasi
+src/models.js         model unit, hantu, dan lingkungan
+src/textures.js       tekstur PBR prosedural
+src/effects.js        partikel, kilatan, guncangan layar
+src/audio.js          synthesizer Web Audio
+src/ui.js, style.css  tampilan HUD
+```
+
+Tambahkan `?debug` pada URL untuk mengakses objek `__game` dari konsol, misalnya `__game.spawnGhost('genderuwo', 2)`.
+
+Catatan: Three.js terbaru sudah menghapus `PCFSoftShadowMap`. Project ini memakai `PCFShadowMap`, yang kini menghasilkan bayangan lembut.
+
+## Deploy
+
+**Cloudflare Pages**
+
+```sh
+npm run build
+npx wrangler login
+npx wrangler pages project create hantu-dilarang-parkir --production-branch main
+npx wrangler pages deploy dist --project-name hantu-dilarang-parkir --branch main
+```
+
+**GitHub Pages**: push folder ini sebagai root repo ke branch `main`, lalu pilih Settings > Pages > Source: **GitHub Actions**. Workflow di `.github/workflows/deploy.yml` membangun dan menerbitkannya.
+
+**Vercel**: impor repo ini (preset Vite terdeteksi otomatis), atau jalankan `npx vercel --prod`.

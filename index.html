@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Hantu Dilarang Parkir!</title>
+  <meta name="description" content="Tower defense 3D bertema hantu Indonesia. Tanam melati, bambu runcing, dan petasan untuk menjaga rumah sampai subuh.">
+  <meta name="theme-color" content="#0b1424">
+  <meta property="og:title" content="Hantu Dilarang Parkir!">
+  <meta property="og:description" content="Jaga rumah dari pocong, tuyul, kuntilanak, dan genderuwo sampai subuh.">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <p id="loading" role="status">Menyalakan lentera...</p>
+
+  <div id="hud" hidden>
+    <div id="floats" aria-hidden="true"></div>
+    <div id="top">
+      <div id="energy" title="Energi Melati"><svg viewBox="-12 -12 24 24" aria-hidden="true"><g fill="#f6efdc" stroke="#23314a" stroke-width=".8"><ellipse cy="-6" rx="3.6" ry="5.4"/><ellipse cy="-6" rx="3.6" ry="5.4" transform="rotate(72)"/><ellipse cy="-6" rx="3.6" ry="5.4" transform="rotate(144)"/><ellipse cy="-6" rx="3.6" ry="5.4" transform="rotate(216)"/><ellipse cy="-6" rx="3.6" ry="5.4" transform="rotate(288)"/></g><circle r="2.8" fill="#e8a02c"/></svg><b id="amount">150</b></div>
+      <div id="cards" role="group" aria-label="Unit pertahanan"></div>
+      <button id="shovel" type="button" title="Sekop: hapus unit (S)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2h6v2.4h-1.8V12H16v4.5c0 3-2 4.8-4 5.5-2-.7-4-2.5-4-5.5V12h2.800V4.400H9z" fill="currentColor"/></svg><span>Sekop</span></button>
+    </div>
+    <div id="progress"><span id="wave">Persiapan</span><div id="bar" role="progressbar" aria-label="Hantu diusir" aria-valuemin="0" aria-valuemax="100"><div id="fill"></div></div><div id="guards"><div id="ustad" hidden></div><div id="biksu" hidden>Biksu [SEA - Tarik Garis]</div></div></div>
+    <p id="hint" role="status"></p>
+    <div id="notice" aria-live="polite"><strong id="noticeTitle"></strong><span id="noticeSub"></span></div>
+    <div id="tools">
+      <button id="pause" type="button">Jeda</button>
+      <button id="info" type="button">Info Hantu</button>
+      <button id="reset" type="button" title="Tombol R">Reset Kamera</button>
+      <button id="debug" type="button" aria-pressed="false">Kamera: terkunci</button>
+      <button id="mute" type="button">Suara: nyala</button>
+    </div>
+  </div>
+
+  <section id="menu" class="screen" hidden>
+    <div class="label">
+      <h1>Hantu Dilarang Parkir!<small>Jaga malam sampai subuh</small></h1>
+      <p>Tanam pertahanan di halaman dan tahan empat gelombang hantu sebelum mereka mencapai rumah. Ustad membantu mulai Wave 2, Biksu mulai Wave 4.</p>
+      <ul>
+        <li><b>Klik kiri / ketuk</b> untuk menanam dan memungut Energi Melati</li>
+        <li><b>Klik kanan + geser / dua jari</b> untuk memutar kamera</li>
+        <li><b>1 sampai 5</b> memilih unit, <b>S</b> sekop, <b>R</b> reset kamera</li>
+      </ul>
+      <button id="play" class="big" type="button">Mulai Jaga</button>
+    </div>
+  </section>
+  <section id="paused" class="screen" hidden><div class="label"><h2>Dijeda</h2><button id="resume" class="big" type="button">Lanjutkan</button><button id="infoPause" class="link" type="button">Info Hantu</button></div></section>
+  <section id="ghosts" class="screen" hidden>
+    <div class="label wide">
+      <h2>Info Hantu</h2>
+      <div class="columns">
+        <div><h3>Hantu lokal</h3><p>Bisa didoakan Ustad</p><ul id="listLocal"></ul></div>
+        <div><h3>Hantu internasional</h3><p>Kebal doa Ustad. Lawan dengan tanaman, atau tarik garis dari Biksu.</p><ul id="listForeign"></ul></div>
+      </div>
+      <button id="infoClose" class="big" type="button">Tutup</button>
+    </div>
+  </section>
+  <section id="end" class="screen" hidden><div class="label"><h2 id="endTitle"></h2><p id="endText"></p><button id="again" class="big" type="button">Main Lagi</button></div></section>
+
+  <noscript>Game ini memerlukan JavaScript.</noscript>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
