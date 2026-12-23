@@ -5,13 +5,13 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { FXAAPass } from 'three/examples/jsm/postprocessing/FXAAPass.js';
-import { createEnvironment, createUnit, createGhost, createProjectile, createOrb, createUstadModel, createBiksuModel, createRope, createKnot, createTargetRing, createGhostKingSealModel } from './models.js';
+import { createEnvironment, createUnit, createGhost, createProjectile, createOrb, createUstadModel, createBiksuModel, createRope, createKnot, createTargetRing, createGhostKingSealModel, createTierAura } from './models.js';
 import { Effects } from './effects.js';
 import { OffenseMode } from './offenseMode.js';
 import { DuelHost, DuelGuest } from './duelMode.js';
 import {
   ROWS, COLS, TILE, START_ENERGY, ORB_VALUE, SKY_ORB_INTERVAL, ORB_LIFETIME, SPAWN_X, FIRE_X, HOUSE_X, PREP_TIME,
-  UNITS, UNIT_ORDER, GHOSTS, WAVES, USTAD, BIKSU, OFFENSE, waveSize, colToX, rowToZ,
+  UNITS, UNIT_ORDER, GHOSTS, WAVES, USTAD, BIKSU, OFFENSE, MERGE, TIERS, ghostDef, waveSize, colToX, rowToZ,
 } from './config.js';
 
 const { sin, cos, abs, max, min, PI } = Math;
@@ -233,11 +233,14 @@ export class Game {
     made.push(createUstadModel(), createBiksuModel(), createGhostKingSealModel());
     made.forEach((m, i) => { m.position.set((i * 19) / made.length - 10, 0, 0); g.add(m); });
     g.add(createProjectile('bambu'), createProjectile('kendi'), createProjectile('doa', 1), createProjectile('doa', 2), createProjectile('doa', 3), createOrb());
+    for (const o of ['ID', 'SEA']) for (const t of [2, 3]) g.add(createTierAura(t, o));
+    this.fx.waves.forEach((w) => { w.visible = true; });
     this.scene.add(g);
     this.rope.visible = this.knot.visible = this.aimRing.visible = true;
     this.renderer.shadowMap.needsUpdate = true;
     this.composer.render();
     this.rope.visible = this.knot.visible = this.aimRing.visible = false;
+    this.fx.clear();
     this.scene.remove(g);
     this.warm = made; // material klon ini sengaja disimpan agar program shader tetap hidup
   }
@@ -491,7 +494,7 @@ export class Game {
     obj.position.set(SPAWN_X + Math.random() * 0.8, 0, z);
     obj.scale.setScalar(GHOST_SCALE * (def.scale || 1));
     this.dynamic.add(obj);
-    const g = { id: ++this.serial, type, def, obj, row, x: obj.position.x, z, hp: def.hp, slow: 0, flash: 0, phase: Math.random(), dying: 0, biting: false };
+    const g = { id: ++this.serial, type, def, obj, row, x: obj.position.x, z, hp: def.hp, tier: 1, souls: 1, pop: 0, rest: 0, slow: 0, flash: 0, phase: Math.random(), dying: 0, biting: false };
     this.ghosts.push(g);
     this.hooks.label(g); // nama dan bendera negara asal
     this.ghostVoice(type);
@@ -503,6 +506,60 @@ export class Game {
       }
     }
     return g;
+  }
+
+  // ---------- Evolusi ----------
+  // Hanya host atau pemain tunggal yang menggabungkan; tamu menerima tier lewat potret keadaan.
+  mergeGhosts() {
+    if (this.replica || (!this.offense && this.wave < MERGE.fromWave - 1)) return;
+    const free = (g) => g.tier < TIERS.length && !g.dying && !g.gone && !g.breach && !g.leap && g.rest <= 0 && g.hp > 0;
+    const list = this.ghosts;
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i];
+      if (!free(a)) continue;
+      let mate = null;
+      for (let j = i + 1; j < list.length; j++) {
+        const b = list[j];
+        if (b.type !== a.type || b.tier !== a.tier || b.row !== a.row || !free(b) || abs(a.x - b.x) >= MERGE.distance || abs(a.z - b.z) >= MERGE.distance) continue;
+        if (!mate || abs(b.x - a.x) < abs(mate.x - a.x)) mate = b;
+      }
+      if (mate) this.fuseGhosts(a, mate);
+    }
+  }
+
+  // `keep` bertahan dengan id yang sama, `gone` terserap dan dibuang di akhir langkah ini.
+  fuseGhosts(keep, gone) {
+    const hp = keep.hp + gone.hp;
+    gone.gone = true;
+    keep.x = (keep.x + gone.x) / 2;
+    keep.souls += gone.souls; // tetap dihitung sebanyak hantu asalnya
+    keep.prayed ||= gone.prayed; keep.sealed ||= gone.sealed;
+    keep.slow = max(keep.slow, gone.slow);
+    // ikatan Biksu dan doa yang sedang terbang berpindah ke hantu hasil gabungan
+    if (this.biksu?.target === gone) this.biksu.target = keep;
+    for (const s of this.shots) if (s.target === gone) s.target = keep;
+    this.evolve(keep, keep.tier + 1);
+    keep.hp = hp + max(0, keep.def.hp - hp) * (this.offense?.stage.heal ?? MERGE.heal);
+    if (keep.def.steady) keep.slow = 0;
+  }
+
+  evolve(g, tier, loud = true) {
+    g.tier = tier; g.def = ghostDef(g.type, tier);
+    const { obj } = g;
+    if (g.aura) obj.remove(g.aura);
+    obj.add(g.aura = createTierAura(tier, g.def.origin));
+    if (tier === TIERS.length) {
+      for (const m of obj.userData.gaze) {
+        if (m.userData.glow) { m.emissiveIntensity = max(3.5, m.emissiveIntensity * 1.6); continue; }
+        m.userData.baseEmissive.set(0xff3a14); m.emissiveIntensity = 2.6; // mata tanpa cahaya mulai membara
+      }
+    }
+    obj.scale.setScalar(GHOST_SCALE * (g.def.scale || 1));
+    this.hooks.evolved(g);
+    if (!loud) return;
+    g.pop = 1; g.rest = MERGE.rest;
+    this.fx.merge(v1.set(g.x, g.def.height * 0.45, g.obj.position.z), g.def.origin, tier);
+    this.audio.evolve(tier);
   }
 
   ghostVoice(type) { if (type === 'banaspati') this.audio.sizzle(); else if (type === 'lampor') this.audio.creak(); }
@@ -532,7 +589,7 @@ export class Game {
     g.hp -= dmg;
     if (source === 'ustad') g.prayed = true;
     if (source === 'biksu') g.sealed = true;
-    if (slow) g.slow = max(g.slow, slow); // memperbarui durasi, tidak menumpuk
+    if (slow && (source || !g.def.steady)) g.slow = max(g.slow, slow); // memperbarui durasi, tidak menumpuk
     if (!source) this.audio.hit();
     this.ghostVoice(g.type);
     if (g.hp <= 0) this.fell(g);
@@ -541,10 +598,10 @@ export class Game {
   fell(g) {
     this.emit('fell', g.id, g.prayed ? 1 : g.sealed ? 2 : 0);
     g.dying = 0.001;
-    this.killed++;
+    this.killed += g.souls;
     if (g.def.fog && Math.random() < g.def.fog) this.fx.fog(v1.set(g.x, 0.5, g.z));
     v1.set(g.x, 1, g.z);
-    if (g.prayed || g.sealed) { this.fx.bless(v1); this.audio.bless(); if (g.prayed) this.addPrayed(); } else { this.fx.spirit(v1); this.audio.ghostDie(); }
+    if (g.prayed || g.sealed) { this.fx.bless(v1); this.audio.bless(); if (g.prayed) for (let i = 0; i < g.souls; i++) this.addPrayed(); } else { this.fx.spirit(v1); this.audio.ghostDie(); }
     this.hooks.hud(this);
   }
 
@@ -880,6 +937,7 @@ export class Game {
     this.units.forEach((u) => u.dead || this.updateUnit(u, dt));
     this.shots.forEach((s) => this.updateShot(s, dt));
     this.ghosts.forEach((g) => this.updateGhost(g, dt));
+    this.mergeGhosts();
     this.orbs.forEach((o) => this.updateOrb(o, dt));
     this.units = this.units.filter((u) => !u.dead);
     for (const key of ['shots', 'orbs', 'ghosts']) {
@@ -1000,6 +1058,12 @@ export class Game {
       m.emissive.copy(m.userData.baseEmissive).lerp(g.flashColor || FLASH, g.flash * 0.3);
       if (g.slow) { m.color.lerp(COLD, 0.45); m.emissive.lerp(COLD, 0.06); }
     }
+    if (g.aura) { // cincin tetap di tanah walau hantunya melompat atau melayang
+      g.aura.visible = !g.dying;
+      g.aura.position.y = (0.08 - obj.position.y) / obj.scale.y;
+      g.aura.rotation.y += dt * (g.tier > 2 ? 1.7 : 1);
+      g.aura.userData.marks.rotation.y -= dt * 2.4;
+    }
     if (g.dying) {
       g.dying += dt;
       const k = min(1, g.dying / (g.prayed || g.sealed ? 1.3 : 0.7));
@@ -1015,6 +1079,12 @@ export class Game {
       obj.scale.setScalar(max(0.01, GHOST_SCALE * (def.scale || 1) * (1 - k * k)));
       if (k >= 1) g.gone = true;
       return;
+    }
+
+    g.rest = max(0, g.rest - dt);
+    if (g.pop) {
+      g.pop = max(0, g.pop - dt / 0.5);
+      obj.scale.setScalar(GHOST_SCALE * (def.scale || 1) * (1 + 0.35 * sin(PI * g.pop ** 0.7)));
     }
 
     const bound = this.biksu?.target === g && this.biksu.grip >= 1; // terikat Tali Cahaya
@@ -1112,7 +1182,7 @@ export class Game {
       parts.torso.rotation.x = target ? -lunge * 0.3 : sin(w) * 0.1;
       if (target) { parts.legs[0].rotation.x = -lunge * 1.3; parts.legs[1].rotation.x = -lunge * 1.1; }
       parts.head.rotation.x = 0.1 + lunge * 0.4 - parts.torso.rotation.x * 0.6;
-      parts.eyes.material.emissiveIntensity = 7 + sin(this.time * 7) * 1.5;
+      parts.eyes.material.emissiveIntensity = (7 + sin(this.time * 7) * 1.5) * (g.tier > 2 ? 1.6 : 1);
     } else if (g.type === 'mada') {
       const w = g.phase * 2;
       obj.position.y = 0.05 + sin(w) * 0.04;
@@ -1180,7 +1250,7 @@ export class Game {
       parts.torso.rotation.x = 0.13 + (target ? sin(g.phase * 5) * 0.12 : 0); parts.torso.rotation.z = sin(w) * 0.05;
       parts.body.position.y = abs(cos(w)) * 0.05;
       parts.head.rotation.y = sin(g.phase * 0.9) * 0.2;
-      parts.eyes.material.emissiveIntensity = (g.type === 'hanturaya' ? 5 : 7) + sin(this.time * 4) * 1.2;
+      parts.eyes.material.emissiveIntensity = ((g.type === 'hanturaya' ? 5 : 7) + sin(this.time * 4) * 1.2) * (g.tier > 2 ? 1.6 : 1);
     }
 
     if (target && !target.dead) {

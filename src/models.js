@@ -30,6 +30,7 @@ function bake(key, make) {
   if (!geoCache.has(key)) {
     const parts = make();
     geoCache.set(key, mergeGeometries(parts));
+    geoCache.get(key).name = key;
     parts.forEach((g) => g.dispose());
   }
   return geoCache.get(key);
@@ -125,6 +126,10 @@ const MATS = {
   auraSaffron: () => glow(0xffa22e, 2.6, 0x1c0c02),
   mantra: () => glow(0xffa638, 4, 0x331a04),
   // Api Doa Ustad: inti panas dan lidah api per tingkat
+  auraID2: () => glow(0x8f3dff, 1.8), auraID3: () => glow(0x8f3dff, 2.8),
+  auraIDmark2: () => glow(0x3dff8a, 1.8), auraIDmark3: () => glow(0x3dff8a, 2.8),
+  auraSEA2: () => glow(0xff2a1c, 1.8), auraSEA3: () => glow(0xff2a1c, 2.8),
+  auraSEAmark2: () => glow(0xffb02a, 1.8), auraSEAmark3: () => glow(0xffb02a, 2.8),
   doaCore: () => glow(0xffc44a, 3.6, 0x332008),
   flame1: () => flame(0xff3404, 3),
   flame2: () => flame(0xff7a08, 3.2),
@@ -181,16 +186,17 @@ function pivot(parent, p = [0, 0, 0]) {
 
 // Klon material untuk satu entitas, catat referensi animasi dan fungsi dispose.
 function finalize(group, parts = {}) {
-  const clones = new Map();
+  const clones = new Map(), gaze = new Set(); // gaze = material mata, diperkuat pada tingkat 3
   group.traverse((o) => {
     if (!o.isMesh || o.userData.shared) return;
     if (!clones.has(o.material)) clones.set(o.material, o.material.clone());
     o.material = clones.get(o.material);
+    if (/Eyes?$/.test(o.geometry.name)) gaze.add(o.material);
   });
   const all = [...clones.values()];
   const tintable = all.filter((m) => !m.userData.glow);
   tintable.forEach((m) => { m.userData.base = m.color.clone(); m.userData.baseEmissive = m.emissive.clone(); });
-  group.userData = { parts, tintable, dispose: () => all.forEach((m) => m.dispose()) };
+  group.userData = { parts, tintable, gaze: [...gaze], dispose: () => all.forEach((m) => m.dispose()) };
   return group;
 }
 
@@ -499,6 +505,16 @@ export function createTargetRing() {
     for (let i = 0; i < 4; i++) { const a = (i * PI) / 2; l.push(at(cone(0.11, 0.26, 4), [cos(a) * 1.02, 0, sin(a) * 1.02], [PI / 2, -a - PI / 2, 0], [1, 1, 0.3])); }
     return l;
   }), mat('mantra').clone(), new THREE.Group(), { shadow: false });
+}
+
+// Cincin di kaki hantu yang sudah berevolusi. Geometri dan materialnya dipakai bersama,
+// jadi tidak ada yang perlu dibuang saat hantunya hilang.
+export function createTierAura(tier, origin) {
+  const g = new THREE.Group(), big = tier > 2, flat = [PI / 2, 0, 0];
+  const arcs = (r, tube, n) => Array.from({ length: n }, (_, i) => at(new THREE.TorusGeometry(r, tube, 6, 20, ((PI * 2) / n) * 0.78), [0, 0, 0], [PI / 2, 0, (i / n) * PI * 2]));
+  mesh(bake(`auraRing${tier}`, () => (big ? [...arcs(0.74, 0.05, 3), at(tor(0.6, 0.018, 40), [0, 0, 0], flat)] : arcs(0.7, 0.026, 3))), `aura${origin}${tier}`, g, { shadow: false });
+  g.userData.marks = mesh(bake(`auraMark${tier}`, () => Array.from({ length: big ? 6 : 3 }, (_, i) => { const a = (i / (big ? 6 : 3)) * PI * 2, r = big ? 0.9 : 0.82; return at(cone(big ? 0.07 : 0.05, big ? 0.24 : 0.15, 4), [cos(a) * r, 0, sin(a) * r], [PI / 2, -a - PI / 2, 0], [1, 1, 0.4]); })), `aura${origin}mark${tier}`, g, { shadow: false });
+  return g;
 }
 
 // ---------- Segel Raja Hantu ----------

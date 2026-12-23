@@ -67,6 +67,13 @@ export class Effects {
     // satu lampu dipakai bergantian: ledakan, atau nyala Banaspati saat tidak ada ledakan
     this.light = new THREE.PointLight(0xffa050, 0, 16, 1.6);
     scene.add(this.light);
+    // gelombang kejut tipis di tanah saat hantu melebur; tiga cincin dipakai bergantian
+    const geo = new THREE.RingGeometry(0.9, 1, 56).rotateX(-Math.PI / 2);
+    this.waves = Array.from({ length: 3 }, () => {
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      m.visible = false; m.userData.age = 1; scene.add(m);
+      return m;
+    });
     this.flash = 0;
     this.flashAt = new THREE.Vector3();
     this.shake = 0;
@@ -137,6 +144,15 @@ export class Effects {
   }
   // percikan emas halus di sepanjang Tali Cahaya
   ropeSpark(p) { this.burst(this.fire, 1, p, [1.3, 0.8, 0.22], { size: 0.1, speed: 0.4, up: 0.15, gravity: 1.2, spread: 0.05, life: 0.8 }); }
+  // dua hantu melebur: ungu-hijau untuk hantu lokal, merah-emas untuk hantu Asia Tenggara
+  merge(p, origin, tier) {
+    const [a, b] = origin === 'SEA' ? [[1.5, 0.16, 0.08], [1.5, 0.9, 0.2]] : [[0.75, 0.2, 1.5], [0.2, 1.2, 0.5]], k = tier - 1;
+    this.burst(this.fire, 22 + 10 * k, p, a, { size: 0.34, grow: -0.2, speed: 2.4 + k, up: 1.4, spread: 0.35, drag: 1.8, life: 0.9 });
+    this.burst(this.fire, 16 + 8 * k, p, b, { size: 0.14, speed: 3 + k, up: 2.6, spread: 0.35, gravity: 4, life: 1.1 });
+    const w = this.waves.reduce((x, y) => (y.userData.age > x.userData.age ? y : x));
+    w.position.set(p.x, 0.09, p.z); w.material.color.setRGB(...a);
+    w.userData.age = 0; w.userData.size = 1.5 + 0.8 * k; w.visible = true;
+  }
   halo(p, r) {
     for (let i = 0; i < 48; i++) {
       const a = (i / 48) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
@@ -156,6 +172,12 @@ export class Effects {
     this.smoke.update(dt); this.fire.update(dt);
     this.flash = this.flash < 4 ? 0 : this.flash * Math.exp(-7 * dt);
     this.shake = Math.max(0, this.shake - dt * 2.2);
+    for (const w of this.waves) {
+      if (!w.visible) continue;
+      const k = w.userData.age = Math.min(1, w.userData.age + dt / 0.6);
+      w.scale.setScalar(0.3 + w.userData.size * (1 - (1 - k) ** 3)); w.material.opacity = (1 - k) ** 1.5;
+      w.visible = k < 1;
+    }
   }
-  clear() { this.smoke.clear(); this.fire.clear(); this.flash = 0; this.shake = 0; }
+  clear() { this.smoke.clear(); this.fire.clear(); this.flash = 0; this.shake = 0; this.waves.forEach((w) => { w.visible = false; w.userData.age = 1; }); }
 }

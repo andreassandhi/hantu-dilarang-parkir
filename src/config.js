@@ -50,6 +50,27 @@ export const GHOSTS = {
   hanturaya: { ...foreign('MY'), name: 'Hantu Raya', hp: 550, speed: 0.14, dps: 100, height: 3.1, scale: 1.18, info: 'Boss raksasa bertanduk' },
 };
 
+// ---------- Evolusi hantu ----------
+// Dua hantu sejenis dan setingkat yang berdekatan di satu baris melebur menjadi satu hantu
+// setingkat lebih tinggi. distance dalam satuan dunia, fromWave = wave pertama evolusi berlaku di
+// Jaga Malam (mode lain selalu), rest = jeda detik sebelum hantu yang sama bisa melebur lagi.
+// heal = porsi HP yang hilang yang terisi saat melebur (0 = hanya jumlah sisa HP, 1 = penuh).
+export const MERGE = { distance: 1.1, fromWave: 3, rest: 0.6, heal: 1 };
+// steady: kebal perlambatan Kendi Tanah. Perlambatan dari Ustad dan Biksu tetap berlaku.
+export const TIERS = [
+  { scale: 1, hpMult: 1, dmgMult: 1, speedMult: 1, steady: false },
+  { scale: 1.25, hpMult: 2.2, dmgMult: 1.5, speedMult: 0.95, steady: false },
+  { scale: 1.5, hpMult: 4, dmgMult: 2, speedMult: 0.95, steady: true },
+];
+// Angka GHOSTS yang sudah dikalikan tingkatnya; dibuat sekali per jenis dan tingkat.
+const evolved = new Map();
+export function ghostDef(type, tier = 1) {
+  const base = GHOSTS[type], t = TIERS[tier - 1], key = type + tier;
+  if (tier === 1) return base;
+  if (!evolved.has(key)) evolved.set(key, { ...base, hp: base.hp * t.hpMult, dps: base.dps * t.dmgMult, burn: (base.burn || 0) * t.dmgMult, speed: base.speed * t.speedMult, scale: (base.scale || 1) * t.scale, steady: t.steady });
+  return evolved.get(key);
+}
+
 // Ustad muncul otomatis di teras. Hantu yang pernah terkena doanya lalu kalah
 // (oleh siapa pun) menambah prayedCount; `need` adalah syarat naik ke level itu.
 // range dalam satuan dunia (1 petak = 2), speed = laju Api Doa, burst = jumlah doa beruntun per tembakan.
@@ -113,9 +134,10 @@ export const STAGES = [
 // time = lama bertahan setelah prep detik persiapan, snap = jeda kiriman keadaan ke lawan,
 // guard = modal Energi Melati, sky = jeda bola energi dari langit, ustadMax = batas level Ustad,
 // fire = pengali jeda tembak tanaman, energy/fog/regen = Energi Mistis Panglima.
+// heal menimpa MERGE.heal: melebur dengan HP penuh membuat Panglima terlalu unggul.
 export const DUEL = {
   time: 180, prep: 12, snap: 0.09, biksuAt: 45, guard: 250,
-  energy: 200, fog: 1500, regen: 8, seal: 500, speed: 1.2, fire: 1.3, ustad: 1, ustadMax: 2, sky: 11,
+  energy: 200, fog: 1500, regen: 8, seal: 500, speed: 1.2, fire: 1.3, ustad: 1, ustadMax: 2, sky: 11, heal: 0.15,
   biksu: { dps: 20, hold: 0.7 },
 };
 

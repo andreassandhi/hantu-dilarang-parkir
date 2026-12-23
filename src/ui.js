@@ -146,13 +146,18 @@ export class UI {
 
   // ---------- Teks melayang yang mengikuti hantu ----------
   addFloat(ghost, html, cls, life, rise = 0) {
-    if (this.floating.length > 30) this.floating.shift().el.remove();
+    if (this.floating.length > 30) this.floating.splice(Math.max(0, this.floating.findIndex((f) => f.life < Infinity)), 1)[0].el.remove();
     const el = document.createElement('div');
     el.className = `float ${cls}`; el.innerHTML = html;
     $('floats').append(el);
     this.floating.push({ ghost, el, life, age: 0, rise });
   }
   label(g) { this.addFloat(g, `${flag(g.def.country)} ${g.def.name} [${g.def.country}]`, 'tag', 5); }
+  // label tetap untuk hantu yang sudah berevolusi, menggantikan label sebelumnya
+  evolved(g) {
+    this.floating = this.floating.filter((f) => f.ghost !== g || f.rise || f.el.remove());
+    this.addFloat(g, `${flag(g.def.country)} ${g.def.name} Lv.${g.tier} <b>${'★'.repeat(g.tier)}</b>`, `tag tier${g.tier}`, Infinity);
+  }
   shrug(g, text) { this.addFloat(g, text, 'shrug', 1.1, 46); }
   guards(g) {
     $('biksu').hidden = !g.biksu;
@@ -166,9 +171,9 @@ export class UI {
     if (p2) { const p = game.screenPoint(game.biksu); $('p2').style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`; }
     this.floating = this.floating.filter((f) => {
       f.age += dt;
-      const dead = f.age >= f.life || (f.rise === 0 && f.ghost.dying);
+      const dead = f.age >= f.life || (f.rise === 0 && (f.ghost.dying || f.ghost.gone));
       if (dead) { f.el.remove(); return false; }
-      const p = game.screenPoint(f.ghost), k = f.age / f.life;
+      const p = game.screenPoint(f.ghost), k = f.life < Infinity ? f.age / f.life : 0;
       f.el.style.transform = `translate(${p.x.toFixed(1)}px, ${(p.y - f.rise * k - (f.rise ? 24 : 0)).toFixed(1)}px) translate(-50%, -100%)`;
       f.el.style.opacity = Math.min(1, (1 - k) * 4);
       return true;

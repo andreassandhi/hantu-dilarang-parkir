@@ -59,6 +59,17 @@ Mulai Wave 4, Biksu berdiri di samping Ustad dan khusus menangani hantu Asia Ten
 
 Keempatnya bisa didoakan Ustad.
 
+## Evolusi hantu
+
+Dua hantu sejenis dan setingkat yang berdekatan di satu jalur melebur menjadi satu hantu yang lebih kuat. Berlaku di Mode Penyerang, Main Ber-2, Main Ber-3, dan mulai Wave 3 di Jaga Malam. Hantu yang sudah menembus ke segel tidak melebur lagi.
+
+| Tingkat | Ukuran | HP | Serangan | Catatan |
+| --- | --- | --- | --- | --- |
+| Lv.2 | 1,25x | 2,2x | 1,5x | Sedikit lebih lambat |
+| Lv.3 | 1,5x | 4x | 2x | Kebal perlambatan Kendi Tanah |
+
+HP terisi penuh saat melebur. Di mode online hanya 15% dari HP yang hilang yang pulih, supaya Penjaga tetap punya peluang. Angkanya diatur di `MERGE`, `TIERS`, dan `DUEL.heal` dalam `src/config.js`.
+
 ## Mode Penyerang: Bebaskan Raja Hantu
 
 Pilih kartu hantu di bawah, lalu klik lingkaran ungu di sisi kanan salah satu jalur. Tembus halaman Pak Ustad dan pecahkan Segel Raja Hantu di dekat teras.

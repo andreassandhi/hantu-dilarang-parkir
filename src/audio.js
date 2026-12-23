@@ -134,6 +134,14 @@ export class AudioEngine {
     const f = high ? 392 : 131, d = high ? 1.8 : 3.6, v = high ? 0.6 : 1;
     [[1, 0.24], [1.48, 0.1], [2.02, 0.12], [2.76, 0.06], [4.1, 0.03]].forEach(([m, g], i) => this.tone(f * m, f * m * 0.992, d / (1 + i * 0.35), g * v, 'sine', 0, 0.015));
   }
+  // dua hantu melebur: bas lembut yang naik, lebih dalam untuk tingkat 3
+  evolve(tier) {
+    if (!this.ready('evolve', 0.18)) return;
+    const f = tier > 2 ? 49 : 65;
+    this.tone(f, f * 3, 0.75, 0.34, 'sine', 0, 0.1); this.tone(f * 2.01, f * 6, 0.8, 0.1, 'triangle', 0.04, 0.15);
+    this.hiss('bandpass', 260, 1500, 0.6, 0.08, 2);
+    this.tone(f * 6, f * 5.94, 0.9, 0.07, 'sine', 0.55, 0.03); if (tier > 2) this.tone(f * 9, f * 8.95, 1.1, 0.05, 'sine', 0.66, 0.03);
+  }
   // Tali Cahaya mengikat: tali ditarik kencang, lalu dengung lonceng halus
   bind() {
     if (!this.ready('bind', 0.2)) return;

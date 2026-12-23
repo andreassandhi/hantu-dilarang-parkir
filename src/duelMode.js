@@ -133,7 +133,7 @@ export class DuelHost extends Duel {
       purse: Object.fromEntries(Object.entries(this.purses).map(([r, p]) => [r, [r2(p.mystic), r2(p.fog), ...p.deck.map((t) => r2(p.cool[t]))]])),
       aura: r2(this.aura), hit: this.lastHit, dmg: [round(this.damage.ghost_id), round(this.damage.ghost_sea)], seal: r2(this.seal.hp), sent: this.sent,
       units: game.units.filter((u) => !u.dead).map((u) => [u.id, UNIT_ORDER.indexOf(u.type), u.col, u.row, Math.ceil(u.hp)]),
-      ghosts: game.ghosts.filter((g) => !g.dying).map((g) => [g.id, SUMMON_ORDER.indexOf(g.type), g.row, r2(g.x), r2(g.z), g.slow > 0 ? 1 : 0, g.breach && g.biting ? 1 : 0]),
+      ghosts: game.ghosts.filter((g) => !g.dying).map((g) => [g.id, SUMMON_ORDER.indexOf(g.type), g.row, r2(g.x), r2(g.z), g.slow > 0 ? 1 : 0, g.breach && g.biting ? 1 : 0, g.tier]),
       ustad: ustad.level, biksu: biksu ? 1 : 0, biksuTargetId: biksu?.target && !biksu.target.dying ? biksu.target.id : null,
       aim: biksu?.target ? round((max(0, biksu.target.hp) / biksu.target.def.hp) * 100) : 0,
       ev: this.events,
@@ -252,7 +252,7 @@ export class DuelGuest extends Duel {
       }
       u.hp = hp;
     }
-    for (const [id, type, row, x, z, slow, hitting] of s.ghosts) {
+    for (const [id, type, row, x, z, slow, hitting, tier] of s.ghosts) {
       alive.add(id);
       let g = ghosts.get(id);
       if (!g) {
@@ -264,6 +264,7 @@ export class DuelGuest extends Duel {
       g.path.push({ c: s.c, x, z });
       if (g.path.length > 40) g.path.shift(); // tab tersembunyi tidak mengonsumsi titik
       g.slow = slow ? 0.4 : 0; g.hitting = !!hitting;
+      if (tier !== g.tier) game.evolve(g, tier, this.started && !document.hidden);
     }
     if (!document.hidden) this.replay(s.ev, units, ghosts);
     for (const u of units.values()) if (!alive.has(u.id) && !u.dead) { game.removeUnit(u); game.fx.dust(v.set(u.x, 0.2, u.z), 12); }
