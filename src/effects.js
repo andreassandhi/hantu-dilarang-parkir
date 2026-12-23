@@ -99,6 +99,9 @@ export class Effects {
   // uap air tipis dan jejak gelap yang menyertai hantu tertentu
   mist(p) { this.burst(this.smoke, 1, p, [0.34, 0.48, 0.58], { size: 0.55, grow: 0.7, speed: 0.25, up: 0.35, spread: 0.4, alpha: 0.2, life: 1.5 }); }
   drip(p) { this.burst(this.fire, 1, p, [0.1, 0.24, 0.34], { size: 0.1, speed: 0.15, up: 0, gravity: 6, spread: 0.3, life: 0.6 }); }
+  ember(p) { this.burst(this.fire, 1, p, [1.3, 0.5, 0.1], { size: 0.13, speed: 0.5, up: 1.1, spread: 0.3, drag: 0.6, life: 0.7 }); }
+  violet(p) { this.burst(this.smoke, 1, p, [0.12, 0.03, 0.14], { size: 0.7, grow: 0.7, speed: 0.4, up: 0.12, spread: 0.35, alpha: 0.4, life: 1.2 }); }
+  fog(p) { this.burst(this.smoke, 26, p, [0.2, 0.3, 0.24], { size: 1.6, grow: 0.9, speed: 1.3, up: 0.1, spread: 1.1, drag: 1.1, alpha: 0.24, life: 3.6 }); }
   gloom(p) { this.burst(this.smoke, 1, p, [0.09, 0.012, 0.015], { size: 0.6, grow: 0.6, speed: 0.2, up: 0.5, spread: 0.3, alpha: 0.45, life: 0.9 }); }
   sealHit(p) { this.burst(this.fire, 12, p, [1.2, 0.6, 0.15], { size: 0.2, speed: 1.8, up: 1, spread: 0.2, drag: 2, life: 0.6 }); }
   prayHit(p) { this.burst(this.fire, 9, p, [0.9, 0.75, 0.3], { size: 0.17, speed: 1.1, up: 1.2, spread: 0.2, drag: 1.5, life: 0.7 }); }

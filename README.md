@@ -48,6 +48,15 @@ Di akhir Wave 2 datang hantu Asia Tenggara: Krasue dan Mae Nak (Thailand), Penan
 
 Mulai Wave 4, Biksu berdiri di samping Ustad dan khusus menangani hantu Asia Tenggara. Tekan Biksu, tarik garis cahaya ke hantu yang diincar, lalu lepas. Ia menyerang target itu sampai kalah atau sampai Anda memilih target lain. Selama garis ditarik, putaran kamera dimatikan. Wave ini membawa Phi Pop (Thailand), Aswang (Filipina), Ma Da (Vietnam), dan boss Hantu Raya (Malaysia).
 
+## Hantu lokal Wave 4
+
+- **Banaspati**: bola api yang panasnya merusak unit di dekatnya.
+- **Lampor**: keranda terbang yang lambat dan kuat, kadang meninggalkan kabut tipis.
+- **Kolor Ijo**: melompati satu unit penghalang, kecuali Bawang Merah.
+- **Palasik**: pindah baris untuk mengincar Bunga Melati yang sudah dekat.
+
+Keempatnya bisa didoakan Ustad.
+
 ## Struktur
 
 ```

@@ -33,6 +33,13 @@ export const GHOSTS = {
   tuyul: { ...local, name: 'Tuyul', hp: 70, speed: 0.6, dps: 20, height: 1.2, info: 'Kecil dan sangat cepat' },
   kuntilanak: { ...local, name: 'Kuntilanak', hp: 180, speed: 0.33, dps: 32, height: 2.4, info: 'Melayang halus' },
   genderuwo: { ...local, name: 'Genderuwo', hp: 420, speed: 0.15, dps: 80, height: 3, info: 'Raksasa lambat, pukulan berat' },
+  // burn: kerusakan panas per detik ke unit dalam radius heat
+  banaspati: { ...local, name: 'Banaspati', hp: 140, speed: 0.5, dps: 20, height: 1.5, burn: 6, heat: 2.4, info: 'Bola api Jawa, panasnya merusak unit di dekatnya' },
+  // fog: peluang meninggalkan kabut tipis saat kalah
+  lampor: { ...local, name: 'Lampor', hp: 320, speed: 0.2, dps: 45, height: 1.9, fog: 0.35, info: 'Keranda terbang Jawa, lambat tapi berat' },
+  kolorijo: { ...local, name: 'Kolor Ijo', hp: 280, speed: 0.42, dps: 38, height: 2, info: 'Melompati satu unit, kecuali Bawang Merah' },
+  // hunt: jarak mulai mengincar Bunga Melati di baris sendiri atau sebelahnya
+  palasik: { ...local, name: 'Palasik', hp: 160, speed: 0.33, dps: 30, height: 2.1, hunt: 5, info: 'Dari Sumatera Barat, mengincar Bunga Melati' },
   krasue: { ...foreign('TH'), name: 'Krasue', hp: 160, speed: 0.33, dps: 25, height: 1.9, info: 'Kepala melayang naik-turun' },
   penanggal: { ...foreign('MY'), name: 'Penanggal', hp: 140, speed: 0.42, dps: 22, height: 1.9, info: 'Melayang zigzag, cukup cepat' },
   manananggal: { ...foreign('PH'), name: 'Manananggal', hp: 240, speed: 0.5, dps: 35, height: 1.9, info: 'Terbang rendah dan cepat' },
@@ -66,6 +73,6 @@ export const WAVES = [
   { title: 'Selepas Isya', gap: 7.5, list: { pocong: 4, tuyul: 2 }, boss: [], late: [] },
   { title: 'Tengah Malam', gap: 3.4, list: { pocong: 5, tuyul: 4, kuntilanak: 4 }, boss: ['genderuwo'], late: ['krasue', 'penanggal', 'krasue'] },
   { title: 'Malam Jumat Kliwon', gap: 2.1, list: { pocong: 5, tuyul: 5, kuntilanak: 5, genderuwo: 1, krasue: 2, penanggal: 3, manananggal: 3, maenak: 2 }, boss: ['genderuwo', 'maenak', 'genderuwo'], late: [] },
-  { title: 'Ekspansi Asia Tenggara', gap: 1.7, list: { pocong: 3, kuntilanak: 2, krasue: 1, penanggal: 2, manananggal: 2, maenak: 1, phipop: 5, aswang: 4, mada: 5 }, boss: ['hanturaya', 'aswang'], late: ['hanturaya', 'phipop', 'aswang'] },
+  { title: 'Ekspansi Asia Tenggara', gap: 1.7, list: { pocong: 1, kuntilanak: 1, banaspati: 3, lampor: 2, kolorijo: 3, palasik: 3, krasue: 1, penanggal: 2, manananggal: 2, maenak: 1, phipop: 5, aswang: 4, mada: 5 }, boss: ['hanturaya', 'aswang'], late: ['hanturaya', 'phipop', 'aswang'] },
 ];
 export const waveSize = (w) => w.boss.length + w.late.length + Object.values(w.list).reduce((a, n) => a + n, 0);

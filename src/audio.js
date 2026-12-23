@@ -93,6 +93,11 @@ export class AudioEngine {
     this.tone(230, 88, 0.16, 0.34, 'triangle'); this.hiss('lowpass', 600, 180, 0.07, 0.25);
     this.tone(300, 290, 0.11, 0.07, 'square', 0.2, 0.02); this.tone(330, 510, 0.2, 0.07, 'square', 0.33, 0.02);
   }
+  sizzle() { if (this.ready('sizzle', 0.35)) { this.hiss('bandpass', 2600, 5200, 0.45, 0.09, 0.8); this.hiss('lowpass', 500, 160, 0.3, 0.12); } }
+  creak() {
+    // derit kayu: gigi gergaji rendah yang tersendat
+    if (this.ready('creak', 0.5)) [[92, 128, 0], [118, 84, 0.17], [76, 104, 0.32]].forEach(([a, b, d]) => this.tone(a, b, 0.17, 0.09, 'sawtooth', d, 0.03));
+  }
   // gong meditasi: parsial tak selaras dengan peluruhan panjang
   gong(high = false) {
     if (!this.ready('gong', 0.25)) return;

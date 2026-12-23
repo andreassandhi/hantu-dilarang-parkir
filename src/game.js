@@ -78,6 +78,8 @@ export class Game {
     // lampu Ustad juga disiapkan sejak awal, padam sampai Wave 2
     this.ustadLight = new THREE.PointLight(0xffdf9a, 0, 8, 1.6);
     s.add(this.ustadLight);
+    this.fireLight = new THREE.PointLight(0xff7a28, 0, 6, 1.8); // mengikuti Banaspati terdepan
+    s.add(this.fireLight);
 
     // garis tarik Biksu dan cincin target: satu untuk incaran, satu untuk yang terkunci
     this.beam = createBeam();
@@ -172,7 +174,7 @@ export class Game {
     for (const t of UNIT_ORDER) made.push(createUnit(t));
     for (const t of Object.keys(GHOSTS)) made.push(createGhost(t));
     made.push(createUstadModel(), createBiksuModel());
-    made.forEach((m, i) => { m.position.set(i * 1.05 - 10, 0, 0); g.add(m); });
+    made.forEach((m, i) => { m.position.set((i * 19) / made.length - 10, 0, 0); g.add(m); });
     g.add(createProjectile('bambu'), createProjectile('kendi'), createProjectile('doa'), createProjectile('mantra'), createOrb());
     this.scene.add(g);
     this.beam.visible = this.aimRing.visible = true;
@@ -391,6 +393,7 @@ export class Game {
     const g = { type, def, obj, row, x: obj.position.x, z, hp: def.hp, slow: 0, flash: 0, phase: Math.random(), dying: 0, biting: false };
     this.ghosts.push(g);
     this.hooks.label(g); // nama dan bendera negara asal
+    this.ghostVoice(type);
     if (def.immuneToUstad) {
       if (!this.invaded) {
         this.invaded = true;
@@ -401,6 +404,16 @@ export class Game {
     return g;
   }
 
+  ghostVoice(type) { if (type === 'banaspati') this.audio.sizzle(); else if (type === 'lampor') this.audio.creak(); }
+
+  hurtUnit(u, amount) {
+    u.hp -= amount;
+    if (u.hp > 0 || u.dead) return;
+    this.removeUnit(u);
+    this.fx.dust(v1.set(u.x, 0.5, u.z), 12);
+    this.audio.dig();
+  }
+
   // source: 'ustad', 'biksu', atau kosong untuk unit pertahanan
   hurtGhost(g, dmg, slow = 0, source = '') {
     if (g.dying || (source === 'ustad' && g.def.immuneToUstad)) return;
@@ -409,9 +422,11 @@ export class Game {
     if (source === 'biksu') g.sealed = true;
     if (slow) g.slow = max(g.slow, slow); // memperbarui durasi, tidak menumpuk
     if (!source) this.audio.hit();
+    this.ghostVoice(g.type);
     if (g.hp <= 0) {
       g.dying = 0.001;
       this.killed++;
+      if (g.def.fog && Math.random() < g.def.fog) this.fx.fog(v1.set(g.x, 0.5, g.z));
       v1.set(g.x, 1, g.z);
       if (g.prayed || g.sealed) { this.fx.bless(v1); this.audio.bless(); if (g.prayed) this.addPrayed(); } else { this.fx.spirit(v1); this.audio.ghostDie(); }
       this.hooks.hud(this);
@@ -853,6 +868,11 @@ export class Game {
     }
 
     const rate = g.slow ? 0.5 : 1;
+    if (def.hunt && !g.prey) {
+      // Palasik pindah baris bila Bunga Melati di baris sebelah sudah dekat
+      g.prey = this.units.find((u) => !u.dead && u.type === 'melati' && abs(u.row - g.row) <= 1 && g.x - u.x > 0.5 && g.x - u.x < def.hunt) || null;
+      if (g.prey) g.row = g.prey.row;
+    } else if (g.prey?.dead) g.prey = null;
     let target = null;
     for (const u of this.units) if (!u.dead && u.row === g.row && u.type !== 'petasan' && g.x - u.x < (def.reach || 1.05) && g.x - u.x > -0.6) target = u;
     g.biting = !!target;
@@ -862,6 +882,15 @@ export class Game {
       g.push -= back; g.x = min(SPAWN_X, g.x + back);
     }
     g.phase += dt * rate;
+    if (g.type === 'kolorijo') {
+      // sekali saja melompati unit penghalang; Bawang Merah terlalu besar untuk dilompati
+      if (target && !g.leap && !g.leapt && target.type !== 'bawang') { g.leapt = true; g.leap = { t: 0, from: g.x, to: target.x - 1.25 }; this.fx.dust(v1.set(g.x, 0.1, g.z), 6); }
+      if (g.leap) {
+        g.leap.t = min(1, g.leap.t + (dt * rate) / 0.75);
+        g.x = g.leap.from + (g.leap.to - g.leap.from) * g.leap.t;
+        target = null; step = 0; g.biting = false; g.push = 0;
+      }
+    }
 
     if (g.type === 'pocong') {
       // lompatan parabola: hanya maju saat di udara
@@ -874,6 +903,52 @@ export class Game {
       parts.body.scale.set(1 + squash, 1 - squash, 1 + squash);
       if (p >= air && !g.landed) { g.landed = true; this.fx.dust(v1.set(g.x, 0.1, g.z), 4); }
       step = p < air ? step / air : 0;
+    } else if (g.type === 'banaspati') {
+      const w = g.phase * 3.2;
+      obj.position.y = 0.05 + sin(w) * 0.13;
+      parts.body.rotation.z = sin(w * 0.7) * 0.12;
+      parts.flames.scale.set(1 + sin(this.time * 17) * 0.06, 1 + sin(this.time * 23 + 1) * 0.14, 1);
+      parts.flames.rotation.y = sin(this.time * 5) * 0.25;
+      parts.ring.rotation.y += dt * 3.4; parts.ring.rotation.x = 0.35 + sin(w * 0.5) * 0.15;
+      g.puff = (g.puff || 0) - dt;
+      if (g.puff <= 0) { g.puff = 0.09; this.fx.ember(v1.set(g.x + 0.15, 1.15, g.z)); }
+      for (const u of this.units) {
+        if (u.dead || u.type === 'petasan' || Math.hypot(u.x - g.x, u.z - g.z) > def.heat) continue;
+        if (Math.random() < dt * 2) u.flash = 1;
+        this.hurtUnit(u, def.burn * dt);
+      }
+    } else if (g.type === 'lampor') {
+      const w = g.phase * 1.3;
+      obj.position.y = 0.12 + sin(w) * 0.12;
+      parts.body.rotation.x = -0.07 + sin(w * 0.8) * 0.06 + (target ? sin(g.phase * 8) * 0.12 : 0);
+      parts.body.rotation.z = 0.09 + sin(w * 0.6) * 0.06;
+      parts.cloth.scale.set(1 + sin(w * 2.3) * 0.02, 1, 1);
+    } else if (g.type === 'kolorijo') {
+      const w = g.phase * (target ? 8 : 11), air = g.leap ? 4 * g.leap.t * (1 - g.leap.t) : 0;
+      obj.position.y = air * 1.9 + (target || g.leap ? 0 : abs(sin(w * 0.5)) * 0.2);
+      if (g.leap) {
+        parts.legL.rotation.x = -1.1 * air; parts.legR.rotation.x = 0.7 * air;
+        parts.armL.rotation.x = -2.4 * air; parts.armR.rotation.x = -2.1 * air;
+        if (g.leap.t >= 1) { g.leap = null; this.fx.dust(v1.set(g.x, 0.1, g.z), 8); }
+      } else {
+        const a = target ? 0.15 : 0.8;
+        parts.legL.rotation.x = sin(w) * a; parts.legR.rotation.x = -sin(w) * a;
+        parts.armL.rotation.x = target ? -1.3 + sin(w) * 0.7 : -sin(w) * a - 0.2; parts.armR.rotation.x = target ? -1.3 - sin(w) * 0.7 : sin(w) * a - 0.2;
+      }
+      parts.armL.rotation.z = -0.2; parts.armR.rotation.z = 0.2;
+      parts.head.rotation.y = sin(g.phase * 1.3) * 0.2;
+    } else if (g.type === 'palasik') {
+      const w = g.phase * 1.8, eager = g.prey ? 1 : 0;
+      g.z += (rowToZ(g.row) - g.z) * min(1, dt * 2.2); // geser halus ke baris incaran
+      obj.position.z = g.z + sin(w * 0.7) * 0.06;
+      obj.position.y = 0.14 + sin(w) * 0.07;
+      parts.body.rotation.x = 0.06 + eager * 0.14; parts.body.rotation.z = sin(w * 0.6) * 0.05;
+      parts.robe.rotation.y = sin(w * 0.4) * 0.2;
+      parts.head.rotation.z = sin(w * 0.5) * 0.12;
+      const reach = target ? sin(g.phase * 9) * 0.5 : sin(w) * 0.1;
+      parts.armL.rotation.x = -0.7 - eager * 0.6 + reach; parts.armR.rotation.x = -0.7 - eager * 0.6 - reach;
+      g.puff = (g.puff || 0) - dt;
+      if (g.puff <= 0) { g.puff = 0.15; this.fx.violet(v1.set(g.x, 0.25, g.z)); }
     } else if (g.type === 'aswang') {
       // derap empat kaki; menerkam saat menyerang
       const w = g.phase * (target ? 7 : 16), a = target ? 0.2 : 0.85;
@@ -954,11 +1029,10 @@ export class Game {
       parts.eyes.material.emissiveIntensity = (g.type === 'hanturaya' ? 5 : 7) + sin(this.time * 4) * 1.2;
     }
 
-    if (target) {
-      target.hp -= def.dps * rate * dt;
+    if (target && !target.dead) {
       this.audio.chew();
       if (Math.random() < dt * 5) target.flash = 1;
-      if (target.hp <= 0) { this.removeUnit(target); this.fx.dust(v1.set(target.x, 0.5, target.z), 12); this.audio.dig(); }
+      this.hurtUnit(target, def.dps * rate * dt);
     } else g.x -= step;
     obj.position.x = g.x;
     if (g.x < HOUSE_X) this.finish(false);
@@ -1018,6 +1092,9 @@ export class Game {
     this.updateHighlight();
     this.controls.update();
     this.updateDrag();
+    const fire = this.ghosts.reduce((a, g) => (g.type === 'banaspati' && !g.dying && (!a || g.x < a.x) ? g : a), null);
+    if (fire) this.fireLight.position.set(fire.x, 1.5, fire.z + 0.4);
+    this.fireLight.intensity = fire ? 4 + sin(this.time * 19) * 0.6 : 0;
     this.hooks.floats(this, this.paused ? 0 : dt);
     // guncangan hanya offset sesaat, dikembalikan setelah render agar kamera tidak bergeser
     const s = this.fx.shake ** 2 * 0.45, t = this.time;

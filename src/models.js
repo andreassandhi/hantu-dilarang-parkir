@@ -129,6 +129,17 @@ const MATS = {
   furBlack: () => std('fur', { bumpScale: 5, color: 0x8a7f8c, emissive: 0x07050a }),
   eyeAmber: () => glow(0xffb21e, 5, 0x1a0c00),
   glowBlue: () => glow(0x7fd0ff, 1.6, 0x06141c),
+  fireCore: () => glow(0xff5a0c, 3.2, 0x401000),
+  fireTip: () => glow(0xff8a1c, 1.9, 0x401800),
+  greenCloth: () => std('cloth', { side: THREE.DoubleSide, bumpScale: 4, color: 0x3fa56c }),
+  skinIjo: () => std(null, { color: 0x2f5a35, roughness: 0.3, metalness: 0.08 }),
+  shortsIjo: () => std('linen', { side: THREE.DoubleSide, color: 0x3fd433 }),
+  eyeYellow: () => glow(0xffe04a, 1.5, 0x1a1400),
+  robeDark: () => std('cloth', { side: THREE.DoubleSide, bumpScale: 4, color: 0x55405c }),
+  clothMinang: () => std('linen', { side: THREE.DoubleSide, bumpScale: 3, color: 0x8c2436 }),
+  auraGreen: () => new THREE.SpriteMaterial({ map: dotTexture(), color: 0x2fae62, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }),
+  auraViolet: () => new THREE.SpriteMaterial({ map: dotTexture(), color: 0x9a2a8c, transparent: true, opacity: 0.28, depthWrite: false, blending: THREE.AdditiveBlending }),
+  auraFire: () => new THREE.SpriteMaterial({ map: dotTexture(), color: 0xff6a18, transparent: true, opacity: 0.13, depthWrite: false, blending: THREE.AdditiveBlending }),
   auraRed: () => new THREE.SpriteMaterial({ map: dotTexture(), color: 0xff2a1a, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending }),
   crack: () => std(null, { color: 0x1c0610, roughness: 1 }),
 };
@@ -539,6 +550,116 @@ function makeGenderuwo() {
   return finalize(g, { body, torso, head, eyes, armL, armR, legL, legR });
 }
 
+// ---------- Hantu lokal Wave 4 ----------
+function auraSprite(parent, name, p, size) {
+  const s = new THREE.Sprite(mat(name)); // material bersama, tidak perlu dispose
+  s.position.set(...p); s.scale.setScalar(size);
+  parent.add(s);
+  return s;
+}
+
+// Cahaya oranyenya berasal dari satu PointLight tetap milik engine; menambah lampu
+// saat bermain akan memaksa semua shader dikompilasi ulang.
+export function createBanaspatiModel() {
+  const g = new THREE.Group(), body = pivot(g, [0, 0.95, 0]);
+  body.rotation.y = FACE_HOUSE;
+  mesh(bake('banaCore', () => [at(reshape(sph(0.36, 26, 20), (v) => v.multiplyScalar(1 + 0.07 * sin(v.x * 17) * cos(v.y * 15 + v.z * 9))))]), 'fireCore', body, { shadow: false });
+  // lidah api menyapu ke atas dan ke belakang
+  const flames = mesh(bake('banaFlame', () => [...Array(15)].map((_, i) => {
+    const a = i * 2.4, r = 0.13 + (i % 4) * 0.055, h = 0.42 + (i % 5) * 0.1;
+    return at(reshape(cone(0.12, h, 7), (v) => { const t = v.y / h + 0.5; v.x += 0.05 * sin(t * 5 + i); v.z -= t * t * 0.18; }), [cos(a) * r, 0.24 + h * 0.3, sin(a) * r - 0.08], [-0.25 + sin(a) * 0.3, 0, -cos(a) * 0.35]);
+  })), 'fireTip', body, { shadow: false });
+  mesh(bake('banaFace', () => [
+    ...[-0.13, 0.13].map((x) => at(sph(0.08, 10, 8), [x, 0.07, 0.31], [0, 0, x > 0 ? 0.5 : -0.5], [1.3, 0.75, 0.6])),
+    at(sph(0.12, 12, 8), [0, -0.13, 0.3], [0, 0, 0], [1.25, 0.6, 0.55]),
+  ]), 'ink', body, { shadow: false });
+  // cincin bara yang mengorbit
+  const ring = pivot(body);
+  mesh(bake('banaRing', () => [...Array(14)].map((_, i) => { const a = (i / 14) * PI * 2; return at(new THREE.OctahedronGeometry(0.03 + (i % 3) * 0.013), [cos(a) * 0.68, sin(a * 3) * 0.07, sin(a) * 0.68]); })), 'fireTip', ring, { shadow: false });
+  auraSprite(body, 'auraFire', [0, 0.05, -0.1], 2.1);
+  return finalize(g, { body, flames, ring });
+}
+
+export function createLamporModel() {
+  const g = new THREE.Group(), body = pivot(g, [0, 0.85, 0]);
+  body.rotation.y = FACE_HOUSE;
+  mesh(bake('lamporWood', () => [
+    at(box(0.82, 0.12, 2.0), [0, -0.12, 0]), at(box(0.86, 0.3, 0.07), [0, 0.02, 0.98]), at(box(0.86, 0.3, 0.07), [0, 0.02, -0.98]),
+    ...[-0.36, 0.36].map((x) => at(cyl(0.045, 0.045, 2.75, 8), [x, -0.2, 0], [PI / 2, 0, 0])), ...[-0.7, 0.7].map((z) => at(cyl(0.035, 0.035, 0.95, 8), [0, -0.2, z], [0, 0, PI / 2])),
+    ...[-0.6, 0, 0.6].map((z) => at(tor(0.41, 0.02, 16, PI), [0, 0.08, z])),
+  ]), 'woodDark', body);
+  // kain kusut di atas rangka lengkung, ujung bawahnya menjuntai compang-camping
+  const cloth = mesh(bake('lamporCloth', () => [at(reshape(new THREE.PlaneGeometry(1, 1, 44, 40), (v) => {
+    const a = v.x * PI * 1.42, z = v.y * 2.06, over = Math.max(0, Math.abs(a) - PI / 2);
+    const r = 0.47 + 0.022 * sin(z * 13 + a * 3) + 0.015 * sin(a * 11 - z * 5);
+    const x = sin(Math.min(PI / 2, Math.abs(a))) * Math.sign(a) * (r + over * 0.12), drop = over * (0.6 + 0.13 * sin(z * 9) + 0.08 * sin(z * 23));
+    v.set(x, 0.1 + cos(Math.min(PI / 2, Math.abs(a))) * r * 1.05 - drop, z);
+  })), ...[-1, 1].map((k) => at(reshape(new THREE.PlaneGeometry(1, 1, 14, 12), (v) => {
+    // tirai penutup kedua ujung keranda
+    const w = v.x * 2, top = 0.1 + Math.sqrt(Math.max(0, 1 - w * w)) * 0.48, t = v.y + 0.5;
+    const low = -0.24 + 0.05 * sin(w * 9);
+    v.set(w * 0.46, low + (top - low) * t, 0.03 * sin(w * 10 + t * 3));
+  }), [0, 0, k * 1.0]))]), 'greenCloth', body);
+  mesh(bake('lamporRope', () => [-0.62, 0, 0.62].flatMap((z) => [at(tor(0.5, 0.024, 26, PI), [0, 0.1, z], [0, 0, 0], [1, 1.07, 1]), at(sph(0.05, 8, 6), [0.06, 0.63, z]), at(cyl(0.016, 0.026, 0.26, 6), [0.15, 0.56, z], [0, 0, 0.9])])), 'rope', body);
+  auraSprite(body, 'auraGreen', [0, 0.15, -0.1], 3);
+  return finalize(g, { body, cloth });
+}
+
+export function createKolorIjoModel() {
+  const g = new THREE.Group(), body = pivot(g);
+  body.rotation.y = FACE_HOUSE;
+  const torso = pivot(body, [0, 0.88, 0]);
+  torso.rotation.x = 0.35;
+  mesh(bake('ijoTorso', () => [
+    at(sph(1, 20, 14), [0, 0.14, 0], [0, 0, 0], [0.27, 0.3, 0.21]), at(sph(1, 22, 16), [0, 0.5, 0], [0, 0, 0], [0.4, 0.29, 0.26]),
+    ...[-1, 1].flatMap((k) => [at(sph(1, 14, 10), [k * 0.16, 0.54, 0.17], [0, 0, 0], [0.18, 0.13, 0.11]), at(sph(0.165, 14, 10), [k * 0.42, 0.62, 0])]),
+    ...[0, 1].flatMap((j) => [-1, 1].map((k) => at(sph(1, 10, 8), [k * 0.075, 0.27 - j * 0.13, 0.19], [0, 0, 0], [0.075, 0.06, 0.05]))),
+    at(cyl(0.11, 0.15, 0.16, 12), [0, 0.8, 0.02]),
+  ]), 'skinIjo', torso);
+  mesh(bake('ijoShorts', () => [at(cyl(0.285, 0.33, 0.3, 22, true), [0, -0.04, 0], [0, 0, 0], [1, 1, 0.84]), at(tor(0.285, 0.03, 24), [0, 0.11, 0], [PI / 2, 0, 0], [1, 0.84, 1])]), 'shortsIjo', torso);
+  const head = pivot(torso, [0, 1.0, 0.07]);
+  head.rotation.x = -0.3;
+  mesh(bake('ijoHead', () => [at(sph(0.225, 20, 16), [0, 0.02, 0], [0, 0, 0], [0.95, 1.08, 1]), at(box(0.32, 0.055, 0.09), [0, 0.1, 0.185], [0.15, 0, 0]), at(sph(0.05, 8, 6), [0, 0, 0.23]), at(sph(1, 10, 8), [0, -0.14, 0.1], [0, 0, 0], [0.15, 0.09, 0.14]), ...[-1, 1].map((k) => at(cone(0.06, 0.2, 7), [k * 0.24, 0.07, 0], [0, 0, -k * 1.0], [1, 1, 0.45]))]), 'skinIjo', head);
+  mesh(bake('ijoEye', () => [-0.082, 0.082].map((x) => at(sph(0.036, 10, 8), [x, 0.045, 0.2], [0, 0, x > 0 ? 0.3 : -0.3], [1.3, 0.8, 0.7]))), 'eyeYellow', head, { shadow: false });
+  mesh(bake('ijoInk', () => [at(sph(1, 14, 8), [0, 0.15, -0.03], [0, 0, 0], [0.21, 0.13, 0.2]), at(tor(0.07, 0.013, 12, PI), [0, -0.09, 0.212], [0.1, 0, PI])]), 'ink', head);
+  const arm = () => [at(sph(1, 12, 10), [0, -0.2, 0], [0, 0, 0], [0.115, 0.22, 0.12]), at(sph(1, 12, 10), [0, -0.52, 0.03], [-0.15, 0, 0], [0.095, 0.2, 0.1]), at(sph(0.1, 10, 8), [0, -0.75, 0.06])];
+  const armL = limb(torso, 'ijoArm', 'skinIjo', [-0.47, 0.6, 0], arm), armR = limb(torso, 'ijoArm', 'skinIjo', [0.47, 0.6, 0], arm);
+  const leg = () => [at(sph(1, 12, 10), [0, -0.22, 0], [0, 0, 0], [0.135, 0.27, 0.14]), at(sph(1, 12, 10), [0, -0.58, -0.02], [0, 0, 0], [0.09, 0.24, 0.1]), at(sph(1, 10, 8), [0, -0.82, 0.07], [0, 0, 0], [0.095, 0.055, 0.17])];
+  const legL = limb(body, 'ijoLeg', 'skinIjo', [-0.17, 0.86, 0], leg), legR = limb(body, 'ijoLeg', 'skinIjo', [0.17, 0.86, 0], leg);
+  for (const [j, k] of [[legL, 'L'], [legR, 'R']]) mesh(bake(`ijoCuff${k}`, () => [at(cyl(0.165, 0.18, 0.26, 16, true), [0, -0.15, 0])]), 'shortsIjo', j);
+  return finalize(g, { body, torso, head, armL, armR, legL, legR });
+}
+
+export function createPalasikModel() {
+  const g = new THREE.Group(), body = pivot(g);
+  body.rotation.y = FACE_HOUSE;
+  const robe = mesh(bake('palasikRobe', () => [at(reshape(lathe([[0.1, 1.58], [0.29, 1.48], [0.27, 1.15], [0.3, 0.75], [0.38, 0.35], [0.5, 0.06]], 46), (v) => {
+    const a = Math.atan2(v.z, v.x), low = Math.max(0, 1 - v.y / 1.3), k = 1 + low * 0.15 * sin(a * 9 + v.y * 2);
+    v.x *= k; v.z *= k * 0.88;
+    if (v.y < 0.25) v.y += 0.12 * sin(a * 15) + 0.06 * sin(a * 31);
+  }))]), 'robeDark', body);
+  const { head, hair } = ghostHead(body, 'palasik', { skin: 'skinPale', eye: 'glowRed', p: [0, 1.84, 0.03], hairLen: 0.55 });
+  // tengkuluk: penutup kepala kain bertanduk khas Minangkabau, dibuat kusut dan miring
+  mesh(bake('palasikTengkuluk', () => {
+    const crumple = (geo, s) => reshape(geo, (v) => { const n = 0.018 * sin(v.x * 31 + s) + 0.016 * sin(v.y * 27 + v.z * 19); v.x += n; v.y += n; v.z += n * 0.6; });
+    return [
+      at(crumple(new THREE.SphereGeometry(0.335, 26, 14, 0, PI * 2, 0, 1.35), 1), [0, 0.03, -0.045]),
+      ...[-1, 1].map((k) => at(crumple(cone(0.17, 0.62, 16), k), [k * 0.29, 0.36, -0.03], [0, 0, -k * 1.08], [1, 1, 0.55])),
+      at(crumple(new THREE.PlaneGeometry(0.42, 0.62, 10, 12), 3), [0.05, -0.18, -0.33], [0.12, 0, 0.08]),
+    ];
+  }), 'clothMinang', head);
+  mesh(bake('palasikTrim', () => [at(tor(0.3, 0.02, 28), [0, 0.12, 0], [PI / 2 - 0.12, 0, 0]), ...[-1, 1].map((k) => at(sph(0.035, 8, 6), [k * 0.565, 0.505, -0.03]))]), 'silkGold', head);
+  const arm = (s) => () => [at(cyl(0.08, 0.17, 0.55, 14, true), [s * 0.02, -0.25, 0])];
+  const hand = () => [at(sph(0.065, 10, 8), [0, -0.56, 0], [0, 0, 0], [0.8, 1.3, 0.55]), ...[-1, 0, 1].map((k) => at(cone(0.018, 0.17, 5), [k * 0.034, -0.69, 0], [PI, 0, 0]))];
+  const [armL, armR] = [-1, 1].map((s) => {
+    const j = limb(body, `palasikSleeve${s}`, 'robeDark', [s * 0.27, 1.42, 0.02], arm(s));
+    mesh(bake('palasikHand', hand), 'skinPale', j);
+    return j;
+  });
+  auraSprite(body, 'auraViolet', [0, 0.75, -0.15], 2.7);
+  return finalize(g, { body, robe, head, hair, armL, armR });
+}
+
 // ---------- Hantu Asia Tenggara ----------
 // Kepala dengan rambut panjang; dipakai Krasue, Penanggal, Manananggal, dan Mae Nak.
 function ghostHead(parent, key, { skin, eye, p, hairLen = 0.9, fangs = false, bun = false }) {
@@ -726,7 +847,7 @@ function makeHantuRaya() {
 }
 
 const UNIT_FACTORY = { melati: makeMelati, bambu: makeBambu, bawang: makeBawang, kendi: makeKendi, petasan: makePetasan };
-const GHOST_FACTORY = { pocong: makePocong, tuyul: makeTuyul, kuntilanak: makeKuntilanak, genderuwo: makeGenderuwo, krasue: makeKrasue, penanggal: makePenanggal, manananggal: makeManananggal, maenak: makeMaeNak, phipop: makePhiPop, aswang: makeAswang, mada: makeMaDa, hanturaya: makeHantuRaya };
+const GHOST_FACTORY = { pocong: makePocong, tuyul: makeTuyul, kuntilanak: makeKuntilanak, genderuwo: makeGenderuwo, banaspati: createBanaspatiModel, lampor: createLamporModel, kolorijo: createKolorIjoModel, palasik: createPalasikModel, krasue: makeKrasue, penanggal: makePenanggal, manananggal: makeManananggal, maenak: makeMaeNak, phipop: makePhiPop, aswang: makeAswang, mada: makeMaDa, hanturaya: makeHantuRaya };
 export const createUnit = (type) => UNIT_FACTORY[type]();
 export const createGhost = (type) => GHOST_FACTORY[type]();
 
