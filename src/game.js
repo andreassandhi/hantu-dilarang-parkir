@@ -5,7 +5,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { FXAAPass } from 'three/examples/jsm/postprocessing/FXAAPass.js';
-import { createEnvironment, createUnit, createGhost, createProjectile, createOrb, createUstadModel, createBiksuModel, createBeam, createTargetRing, createGhostKingSealModel } from './models.js';
+import { createEnvironment, createUnit, createGhost, createProjectile, createOrb, createUstadModel, createBiksuModel, createRope, createKnot, createTargetRing, createGhostKingSealModel } from './models.js';
 import { Effects } from './effects.js';
 import { OffenseMode } from './offenseMode.js';
 import { DuelHost, DuelGuest } from './duelMode.js';
@@ -24,7 +24,8 @@ const RAID_DIR = VIEW_DIR.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.3
 const FLASH = new THREE.Color(0xff6a4a), COLD = new THREE.Color(0x5fb4ff), CHARRED = new THREE.Color(0x6a4450);
 const BEAM_IDLE = new THREE.Color(0xc8762a), BEAM_LOCK = new THREE.Color(0xffc040), BEAM_BAD = new THREE.Color(0x8a4038);
 const BLESSED = new THREE.Color(0xffd77a), EMERALD = new THREE.Color(0x35d890), GOLD = new THREE.Color(0xffc24a);
-const v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
+const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), hand = new THREE.Vector3();
+const BIND_TICK = 0.25; // detik antar luka dari Tali Cahaya
 
 // Tingkat kualitas dari yang paling tajam. Game turun sendiri bila terlalu berat.
 // MSAA mahal di GPU terintegrasi, jadi tingkat berikutnya memakai FXAA (samples 0).
@@ -116,9 +117,10 @@ export class Game {
     s.add(this.ustadLight);
 
     // garis tarik Biksu dan cincin target: satu untuk incaran, satu untuk yang terkunci
-    this.beam = createBeam();
+    // tali pratinjau saat menarik garis, tali yang sedang mengikat, dan lilitannya
+    this.aimRope = createRope(); this.rope = createRope(); this.knot = createKnot();
     this.aimRing = createTargetRing(); this.lockRing = createTargetRing();
-    for (const o of [this.beam, this.aimRing, this.lockRing]) { o.visible = false; s.add(o); }
+    for (const o of [this.aimRope, this.rope, this.knot, this.aimRing, this.lockRing]) { o.visible = false; s.add(o); }
 
     // sorotan petak: isi tipis dan bingkai siku
     const h = this.highlight = new THREE.Group();
@@ -230,12 +232,12 @@ export class Game {
     for (const t of Object.keys(GHOSTS)) made.push(createGhost(t));
     made.push(createUstadModel(), createBiksuModel(), createGhostKingSealModel());
     made.forEach((m, i) => { m.position.set((i * 19) / made.length - 10, 0, 0); g.add(m); });
-    g.add(createProjectile('bambu'), createProjectile('kendi'), createProjectile('doa'), createProjectile('mantra'), createOrb());
+    g.add(createProjectile('bambu'), createProjectile('kendi'), createProjectile('doa', 1), createProjectile('doa', 2), createProjectile('doa', 3), createOrb());
     this.scene.add(g);
-    this.beam.visible = this.aimRing.visible = true;
+    this.rope.visible = this.knot.visible = this.aimRing.visible = true;
     this.renderer.shadowMap.needsUpdate = true;
     this.composer.render();
-    this.beam.visible = this.aimRing.visible = false;
+    this.rope.visible = this.knot.visible = this.aimRing.visible = false;
     this.scene.remove(g);
     this.warm = made; // material klon ini sengaja disimpan agar program shader tetap hidup
   }
@@ -398,7 +400,7 @@ export class Game {
     this.endDrag(false);
     if (this.offense) { this.offense.dispose(); this.offense = null; }
     if (this.biksu) { this.dynamic.remove(this.biksu.obj); this.biksu.obj.userData.dispose(); this.biksu = null; }
-    this.lockRing.visible = false;
+    this.lockRing.visible = this.rope.visible = this.knot.visible = false;
     for (const e of [...this.units, ...this.ghosts]) { this.dynamic.remove(e.obj); e.obj.userData.dispose(); }
     if (this.ustad) { this.dynamic.remove(this.ustad.obj); this.ustad.obj.userData.dispose(); this.ustad = null; }
     this.ustadLight.intensity = 0;
@@ -525,7 +527,7 @@ export class Game {
   // source: 'ustad', 'biksu', atau kosong untuk unit pertahanan
   hurtGhost(g, dmg, slow = 0, source = '') {
     if (g.dying || (source === 'ustad' && g.def.immuneToUstad)) return;
-    g.flash = 1; g.flashColor = source ? BLESSED : FLASH;
+    g.flash = source === 'biksu' ? 0.6 : 1; g.flashColor = source ? BLESSED : FLASH;
     if (this.replica) { if (!source) this.audio.hit(); return; }
     g.hp -= dmg;
     if (source === 'ustad') g.prayed = true;
@@ -661,11 +663,11 @@ export class Game {
 
   pray(u, lv, target) {
     this.emit('pray', target.id);
-    const obj = createProjectile('doa');
+    const obj = createProjectile('doa', u.level);
     obj.position.set(USTAD.x + 0.6, USTAD.y + 1.6, USTAD.z + 0.2);
     obj.scale.setScalar(lv.size);
     this.dynamic.add(obj);
-    this.shots.push({ obj, prayer: true, target, lv, age: 0, trail: 0 });
+    this.shots.push({ obj, prayer: true, target, lv, tint: min(2, u.level - 1), age: 0, trail: 0 });
     u.cast = 1;
     this.audio.pray();
   }
@@ -680,21 +682,23 @@ export class Game {
       return;
     }
     if (s.target.dying || s.target.gone) s.target = this.prayerTarget(p.x, p.z, 7);
-    if (!s.target || s.age > 5) { s.gone = true; return this.fx.prayHit(p); }
-    const g = s.target, step = 10 * dt;
+    if (!s.target || s.age > 5) { s.gone = true; return this.fx.flameHit(p, s.tint); }
+    const g = s.target, step = s.lv.speed * dt;
     v2.set(g.x, g.obj.position.y + g.def.height * 0.55, g.obj.position.z).sub(p);
     const d = v2.length();
     if (d <= step + 0.35) {
       if (g.def.immuneToUstad) return this.deflectPrayer(s, g);
       s.gone = true;
-      this.fx.prayHit(p);
+      this.fx.flameHit(p, s.tint);
       if (s.lv.push) g.push = s.lv.push * (g.type === 'genderuwo' ? 0.4 : 1);
       return this.hurtGhost(g, s.lv.damage, s.lv.slow, 'ustad');
     }
     p.addScaledVector(v2, step / d);
-    s.obj.scale.setScalar(s.lv.size * (1 + sin(s.age * 18) * 0.08));
+    s.obj.lookAt(v2.add(p)); // lidah api mengekor di belakang arah terbang
+    s.obj.scale.setScalar(s.lv.size);
+    s.obj.userData.flames.forEach((f, i) => { const k = s.age * (31 + i * 9); f.scale.set(1 + sin(k) * 0.12, 1 + cos(k * 1.3) * 0.12, 1 + sin(k * 0.8 + i) * 0.25); });
     s.trail -= dt;
-    if (s.trail <= 0) { s.trail = 0.035; this.fx.burst(this.fx.fire, 1, p, [0.8, 0.68, 0.28], { size: 0.17 * s.lv.size, speed: 0.25, up: 0.15, spread: 0.06, life: 0.55 }); }
+    if (s.trail <= 0) { s.trail = 0.028; this.fx.flameTrail(p, s.tint, s.lv.size); }
   }
 
   deflectPrayer(s, g) {
@@ -710,11 +714,11 @@ export class Game {
   }
 
   // ---------- Biksu ----------
-  // power: damage, interval, dan slow; stage penyerang memakai angkanya sendiri
+  // power: dps dan hold; stage penyerang memakai angkanya sendiri
   spawnBiksu(power = null, quiet = !!power) {
     const obj = createBiksuModel();
     this.dynamic.add(obj);
-    this.biksu = { obj, power: power || BIKSU, def: { height: 2.1 }, age: 0, timer: 0, cast: 0, surge: 1, target: null, nag: 5 };
+    this.biksu = { obj, power: power || BIKSU, def: { height: 2.1 }, age: 0, timer: 0, grip: 0, spark: 0, cast: 0, surge: 1, target: null, nag: 5 };
     this.updateBiksu(0);
     this.audio.gong();
     if (quiet) return;
@@ -725,16 +729,16 @@ export class Game {
   lockTarget(g) {
     const b = this.biksu;
     if (!b || g.dying || g.gone || g.def.origin !== 'SEA') return false;
-    b.target = g; b.surge = 1; b.timer = min(b.timer, 0.1);
-    this.audio.gong(true);
-    this.fx.sealHit(v1.set(g.x, 0.5, g.z));
+    if (b.target !== g) b.grip = 0;
+    b.target = g; b.surge = 1;
+    this.audio.bind();
     return true;
   }
 
   // Dipanggil tiap bingkai karena hantu tetap bergerak walau penunjuk diam.
   updateDrag() {
     const d = this.drag;
-    this.beam.visible = !!d; this.aimRing.visible = false;
+    this.aimRope.visible = !!d; this.aimRing.visible = false;
     if (d) {
       const ray = this.aimDrag(), aspect = innerWidth / innerHeight;
       // hantu terdekat dalam ruang layar, dengan toleransi ramah jari
@@ -747,22 +751,20 @@ export class Game {
         if (dist < bd) { bd = dist; best = g; }
       }
       d.target = best;
-      const ok = best?.def.origin === 'SEA', p = this.beam.position.set(BIKSU.x + 0.35, BIKSU.y + 1.35, BIKSU.z + 0.15);
+      const ok = best?.def.origin === 'SEA';
       if (best) v2.set(best.obj.position.x, best.obj.position.y + best.def.height * 0.5, best.obj.position.z);
       else {
         // tanpa target, ujung garis mengikuti penunjuk pada ketinggian dada
         const t = ray.direction.y < -0.05 ? (0.9 - ray.origin.y) / ray.direction.y : 30;
         v2.copy(ray.direction).multiplyScalar(min(t, 60)).add(ray.origin);
       }
-      const len = max(0.01, p.distanceTo(v2)), { core, halo } = this.beam.userData;
-      this.beam.lookAt(v2);
-      const w = ok ? 1.5 + sin(this.time * 14) * 0.2 : 1;
-      this.beam.scale.set(w, w, len);
-      core.emissive.copy(ok ? BEAM_LOCK : best ? BEAM_BAD : BEAM_IDLE); core.emissiveIntensity = ok ? 6 : best ? 1 : 2.2;
-      halo.color.copy(core.emissive); halo.opacity = ok ? 0.4 : 0.15;
+      // pratinjau: tali tipis putus-putus yang bergetar, menguat di atas target yang sah
+      const { material, userData } = this.aimRope;
+      userData.shape(this.ropeHand(), v2, this.time, { radius: ok ? 0.06 : 0.04, wave: ok ? 0.1 : 0.16, sag: 0.15, dash: true, speed: 16 });
+      material.emissive.copy(ok ? BEAM_LOCK : best ? BEAM_BAD : BEAM_IDLE); material.emissiveIntensity = ok ? 4.5 : best ? 1 : 2.2;
       if (ok) this.placeRing(this.aimRing, best, 5, 1.12);
     }
-    if (!this.leadsBiksu) this.offense.drawBeam(this.beam, this.time);
+    this.drawRope();
     const t = this.biksu?.target;
     this.lockRing.visible = !!t && !t.dying && !t.gone;
     if (this.lockRing.visible) this.placeRing(this.lockRing, t, 3, 0.92);
@@ -786,13 +788,13 @@ export class Game {
     }
     this.drag = null;
     this.controls.enabled = true;
-    this.beam.visible = this.aimRing.visible = false;
+    this.aimRope.visible = this.aimRing.visible = false;
     this.canvas.style.cursor = 'default';
   }
 
   updateBiksu(dt) {
     const b = this.biksu, { parts } = b.obj.userData, t = this.time;
-    b.age += dt; b.timer -= dt;
+    b.age += dt;
     b.cast = max(0, b.cast - dt * 2.6); b.surge = max(0, b.surge - dt * 0.8);
     const walk = min(1, b.age / 1.9), k = walk * walk * (3 - 2 * walk);
     b.obj.position.set(BIKSU.x - 2.3 * (1 - k), BIKSU.y + 0.04 * (1 - k) + (walk < 1 ? abs(sin(walk * 14)) * 0.05 : 0), BIKSU.z);
@@ -816,30 +818,53 @@ export class Game {
       b.nag -= dt;
       if (b.nag <= 0) { b.nag = 6; this.hooks.shrug(b, 'Tarik garis!'); }
     } else b.nag = 2.5;
-    if (b.target && b.timer <= 0 && !this.replica) this.chant(b);
+    this.updateBind(b, dt);
   }
 
-  chant(b) {
-    this.emit('chant', b.target.id);
-    b.timer = b.power.interval; b.cast = 1;
-    const obj = createProjectile('mantra');
-    obj.position.set(BIKSU.x + 0.6, BIKSU.y + 1.5, BIKSU.z + 0.2);
-    this.dynamic.add(obj);
-    this.shots.push({ obj, mantra: true, target: b.target, power: b.power, age: 0, trail: 0 });
-    this.audio.mantra();
+  // Tali Cahaya: menjulur ke target, lalu melukai terus selama mengikat.
+  updateBind(b, dt) {
+    const g = b.target;
+    if (!g) { b.grip = 0; return; }
+    if (b.grip < 1) {
+      b.grip = min(1, b.grip + dt / 0.22);
+      if (b.grip < 1) return;
+      b.cast = 1; b.timer = 0;
+      this.fx.sealHit(this.waist(g, v1));
+    }
+    b.cast = max(b.cast, 0.45 + sin(this.time * 5) * 0.12); // menahan tarikan
+    b.spark -= dt;
+    if (b.spark <= 0 && this.rope.visible) {
+      b.spark = 0.045;
+      this.fx.ropeSpark(this.rope.userData.point(Math.random(), v1));
+      const a = Math.random() * PI * 2;
+      this.waist(g, v1); v1.x += cos(a) * 0.5; v1.z += sin(a) * 0.5;
+      this.fx.ropeSpark(v1);
+    }
+    b.timer -= dt;
+    if (b.timer > 0) return;
+    b.timer += BIND_TICK;
+    this.hurtGhost(g, b.power.dps * BIND_TICK, 0, 'biksu'); // di layar tamu hanya kilatan
   }
 
-  updateMantra(s, dt) {
-    const p = s.obj.position, g = s.target, step = 13 * dt;
-    s.age += dt;
-    if (g.dying || g.gone || s.age > 5) { s.gone = true; return this.fx.sealHit(p); }
-    v2.set(g.obj.position.x, g.obj.position.y + g.def.height * 0.5, g.obj.position.z).sub(p);
-    const d = v2.length();
-    if (d <= step + 0.35) { s.gone = true; this.fx.sealHit(p); return this.hurtGhost(g, s.power.damage, s.power.slow, 'biksu'); }
-    p.addScaledVector(v2, step / d);
-    s.obj.rotation.x += dt * 9;
-    s.trail -= dt;
-    if (s.trail <= 0) { s.trail = 0.035; this.fx.burst(this.fx.fire, 1, p, [0.9, 0.42, 0.1], { size: 0.2, speed: 0.25, up: 0.1, spread: 0.06, life: 0.5 }); }
+  ropeHand() { return this.biksu.obj.userData.parts.armR.localToWorld(hand.set(0, -0.62, 0.05)); }
+  waist(g, out) { return out.set(g.obj.position.x, g.obj.position.y + g.def.height * (g.def.scale || 1) * 0.5, g.obj.position.z); }
+
+  drawRope() {
+    const b = this.biksu, g = b?.target, on = !!g && !g.dying && !g.gone && this.state === 'playing' && b.age > 1.9;
+    this.rope.visible = on; this.knot.visible = on && b.grip >= 1;
+    if (!on) return;
+    const { rope, knot, time: t } = this, tight = b.grip >= 1, from = this.ropeHand();
+    this.waist(g, v2);
+    if (!tight) v2.lerpVectors(from, v2, b.grip);
+    // baru terikat: tali tersentak lebar, lalu menegang dengan getaran halus
+    rope.userData.shape(from, v2, t, { radius: 0.105, wave: 0.13 + b.surge ** 3 * 0.35, sag: tight ? 0.05 : 0.25, speed: 7 });
+    rope.material.emissiveIntensity = 2.7 + sin(t * 9) * 0.3 + b.surge * 1.5;
+    if (!tight) return;
+    const r = 0.52 * (g.def.scale || 1) * (g.def.height > 2.6 ? 2 : 1.1);
+    knot.position.copy(v2);
+    knot.scale.setScalar(r * (1 + b.surge ** 2 * 0.8 + sin(t * 7) * 0.05));
+    knot.userData.loops.forEach((l, i) => { l.rotation.y = t * (i % 2 ? -3.4 : 2.6) + i; });
+    knot.userData.material.emissiveIntensity = rope.material.emissiveIntensity;
   }
 
   // ---------- Simulasi ----------
@@ -948,7 +973,6 @@ export class Game {
 
   updateShot(s, dt) {
     if (s.prayer) return this.updatePrayer(s, dt);
-    if (s.mantra) return this.updateMantra(s, dt);
     const prev = s.x;
     s.x += s.speed * dt;
     s.obj.position.x = s.x;
@@ -993,7 +1017,8 @@ export class Game {
       return;
     }
 
-    const rate = g.slow ? 0.5 : 1;
+    const bound = this.biksu?.target === g && this.biksu.grip >= 1; // terikat Tali Cahaya
+    const rate = min(g.slow ? 0.5 : 1, bound ? this.biksu.power.hold : 1);
     if (def.hunt && !g.prey) {
       // Palasik pindah baris bila Bunga Melati di baris sebelah sudah dekat
       g.prey = this.units.find((u) => !u.dead && u.type === 'melati' && abs(u.row - g.row) <= 1 && g.x - u.x > 0.5 && g.x - u.x < def.hunt) || null;

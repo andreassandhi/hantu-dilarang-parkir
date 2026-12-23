@@ -38,6 +38,8 @@ Mulai Wave 2, Ustad berjaga otomatis di teras dan mendoakan hantu terdekat di ba
 | 3 | 7 hantu | tiga doa beruntun, memperlambat dan mendorong hantu |
 | 4 | 14 hantu | jangkauan seluruh halaman |
 
+Serangannya berupa **Api Doa**: bola api kecil jingga di Level 1, kuning-jingga yang lebih besar di Level 2, lalu emas-biru yang melaju lebih cepat mulai Level 3.
+
 Angkanya diatur di `USTAD` dalam `src/config.js`.
 
 ## Hantu internasional
@@ -46,7 +48,7 @@ Di akhir Wave 2 datang hantu Asia Tenggara: Krasue dan Mae Nak (Thailand), Penan
 
 ## Biksu
 
-Mulai Wave 4, Biksu berdiri di samping Ustad dan khusus menangani hantu Asia Tenggara. Tekan Biksu, tarik garis cahaya ke hantu yang diincar, lalu lepas. Ia menyerang target itu sampai kalah atau sampai Anda memilih target lain. Selama garis ditarik, putaran kamera dimatikan. Wave ini membawa Phi Pop (Thailand), Aswang (Filipina), Ma Da (Vietnam), dan boss Hantu Raya (Malaysia).
+Mulai Wave 4, Biksu berdiri di samping Ustad dan khusus menangani hantu Asia Tenggara. Tekan Biksu, tarik garis cahaya ke hantu yang diincar, lalu lepas. **Tali Cahaya** mengikat target itu, melukainya terus-menerus dan memperlambat langkahnya sampai kalah atau sampai Anda memilih target lain. Kekuatannya diatur lewat `dps` dan `hold` di `BIKSU`. Selama garis ditarik, putaran kamera dimatikan. Wave ini membawa Phi Pop (Thailand), Aswang (Filipina), Ma Da (Vietnam), dan boss Hantu Raya (Malaysia).
 
 ## Hantu lokal Wave 4
 

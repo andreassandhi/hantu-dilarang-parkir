@@ -8,7 +8,7 @@ import { ROWS, COLS, TILE, colToX, rowToZ } from './config.js';
 // (untuk kedip saat kena hit, warna slow, dan retak); klon dibuang lewat
 // group.userData.dispose().
 
-const { PI, sin, cos, random } = Math;
+const { PI, sin, cos, abs, random } = Math;
 const geoCache = new Map();
 const matCache = new Map();
 const hitMat = new THREE.MeshBasicMaterial({ visible: false });
@@ -61,6 +61,8 @@ const glow = (color, intensity, base = 0x000000) => {
   m.userData.glow = true;
   return m;
 };
+// lapisan api tembus pandang di sekeliling inti
+const flame = (color, intensity) => Object.assign(glow(color, intensity), { transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending });
 const MATS = {
   grassA: () => std('grassA', { bumpScale: 3 }),
   grassB: () => std('grassB', { bumpScale: 3 }),
@@ -109,7 +111,6 @@ const MATS = {
   beads: () => std(null, { color: 0x5a2f18, roughness: 0.3 }),
   auraRing: () => glow(0x35d890, 2, 0x04140c),
   auraDisc: () => { const m = glow(0x35d890, 0.5); m.transparent = true; m.opacity = 0.16; m.depthWrite = false; m.side = THREE.DoubleSide; return m; },
-  prayer: () => glow(0xffe59a, 3, 0x332a10),
   skinWarm: () => std(null, { color: 0xb8957a, roughness: 0.55 }),
   skinAsh: () => std(null, { color: 0x8d8f9a, roughness: 0.6 }),
   viscera: () => std(null, { color: 0x7a2a2c, roughness: 0.35 }),
@@ -123,6 +124,14 @@ const MATS = {
   maroon: () => std('linen', { side: THREE.DoubleSide, bumpScale: 2, color: 0x8a3020 }),
   auraSaffron: () => glow(0xffa22e, 2.6, 0x1c0c02),
   mantra: () => glow(0xffa638, 4, 0x331a04),
+  // Api Doa Ustad: inti panas dan lidah api per tingkat
+  doaCore: () => glow(0xffc44a, 3.6, 0x332008),
+  flame1: () => flame(0xff3404, 3),
+  flame2: () => flame(0xff7a08, 3.2),
+  flame3: () => flame(0xffa01c, 3.2),
+  flameBlue: () => flame(0x1460ff, 3.2),
+  // Tali Cahaya Biksu
+  rope: () => glow(0xffaa22, 3.2, 0x3a1e04),
   skinWet: () => std(null, { color: 0x7fa3b8, roughness: 0.12, metalness: 0.05 }),
   clothWet: () => std('cloth', { side: THREE.DoubleSide, bumpScale: 3, color: 0x6f93a8, roughness: 0.45 }),
   rags: () => std('cloth', { side: THREE.DoubleSide, bumpScale: 3, color: 0x5c2f30 }),
@@ -416,11 +425,72 @@ export function createBiksuModel() {
 }
 
 // Garis cahaya tarik (panjang 1 sepanjang +Z) dan cincin penanda di kaki target.
-export function createBeam() {
-  const g = new THREE.Group();
-  const core = mesh(bake('beamCore', () => [at(cyl(0.035, 0.035, 1, 8), [0, 0, 0.5], [PI / 2, 0, 0])]), mat('mantra').clone(), g, { shadow: false });
-  const halo = mesh(bake('beamHalo', () => [at(cyl(0.11, 0.11, 1, 10, true), [0, 0, 0.5], [PI / 2, 0, 0])]), mat('orbHalo').clone(), g, { shadow: false });
-  g.userData = { core: core.material, halo: halo.material };
+// Tali Cahaya Biksu: satu TubeGeometry yang titiknya ditulis ulang di tempat, jadi tidak ada
+// geometri baru selama bermain. Penampang dua lobus yang berputar membuatnya tampak terpuntir.
+const ROPE = { knots: 7, seg: 72, sides: 8 };
+// alur pilinan diagonal untuk emissiveMap; bisa diulang ke dua arah
+function strandTexture() {
+  const n = 32, data = new Uint8Array(n * n * 4);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const k = Math.pow(abs(sin(((x + y * 2) / n) * PI)), 1.4);
+    data.set([30 + 225 * k, 12 + 243 * k * k, 255 * k ** 3, 255], (y * n + x) * 4);
+  }
+  const t = new THREE.DataTexture(data, n, n);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  return t;
+}
+export function createRope() {
+  const { knots, seg, sides } = ROPE, pts = Array.from({ length: knots }, (_, i) => new THREE.Vector3(i, 0, 0));
+  const curve = new THREE.CatmullRomCurve3(pts), geo = new THREE.TubeGeometry(curve, seg, 0.05, sides);
+  geo.attributes.position.setUsage(THREE.DynamicDrawUsage); geo.attributes.normal.setUsage(THREE.DynamicDrawUsage);
+  const rope = new THREE.Mesh(geo, mat('rope').clone()), strands = strandTexture();
+  rope.material.emissiveMap = strands;
+  rope.frustumCulled = false; rope.visible = false;
+  const p = new THREE.Vector3(), q = new THREE.Vector3(), tan = new THREE.Vector3(), nor = new THREE.Vector3(), bin = new THREE.Vector3(), dir = new THREE.Vector3(), side = new THREE.Vector3();
+  const around = Array.from({ length: sides + 1 }, (_, j) => { const a = (j / sides) * PI * 2; return [a, cos(a), sin(a)]; });
+  // radius tebal tali, wave simpangan, sag lendutan, dash 0..1 = putus-putus
+  rope.userData.shape = (from, to, time, { radius, wave, sag = 0, dash = false, speed = 9 }) => {
+    dir.subVectors(to, from);
+    side.set(-dir.z, 0, dir.x).normalize();
+    for (let i = 0; i < knots; i++) {
+      const s = i / (knots - 1), swell = sin(PI * s);
+      pts[i].copy(from).addScaledVector(dir, s).addScaledVector(side, swell * wave * sin(s * 11 - time * speed));
+      pts[i].y += swell * (wave * 0.8 * sin(s * 8 - time * speed * 1.3 + 1) - sag);
+    }
+    const { position, normal } = geo.attributes, P = position.array, N = normal.array, length = dir.length();
+    strands.repeat.x = length * 1.5; strands.offset.x = -time * 0.9; // pilinan mengalir ke arah hantu
+    curve.getPoint(0, p);
+    for (let i = 0, n = 0; i <= seg; i++) {
+      const s = i / seg;
+      if (i < seg) { curve.getPoint((i + 1) / seg, q); tan.subVectors(q, p).normalize(); }
+      nor.set(-tan.z, 0, tan.x).normalize(); bin.crossVectors(tan, nor);
+      const gap = dash ? Math.max(0.02, Math.min(1, 1.6 * sin(s * length * 5 - time * 9) + 0.6)) : 1;
+      const twist = (s * length * 1.5 - time * 0.9) * PI * 2;
+      for (let j = 0; j <= sides; j++, n++) {
+        const [a, c, d] = around[j], r = radius * gap * (1 + 0.2 * cos(2 * a + twist));
+        const x = nor.x * c + bin.x * d, y = nor.y * c + bin.y * d, z = nor.z * c + bin.z * d;
+        const k = n * 3;
+        N[k] = x; N[k + 1] = y; N[k + 2] = z;
+        P[k] = p.x + x * r; P[k + 1] = p.y + y * r; P[k + 2] = p.z + z * r;
+      }
+      p.copy(q);
+    }
+    position.needsUpdate = normal.needsUpdate = true;
+  };
+  rope.userData.point = (s, out) => curve.getPoint(s, out);
+  return rope;
+}
+// Simpul cahaya yang melilit tubuh hantu: tiga lilitan tipis berjari-jari 1.
+export function createKnot() {
+  const g = new THREE.Group(), m = mat('rope').clone();
+  g.userData.loops = [-0.2, 0, 0.2].map((y, i) => {
+    const l = mesh(bake('ropeLoop', () => [at(new THREE.TorusGeometry(1, 0.055, 8, 40), [0, 0, 0], [PI / 2, 0, 0]), at(sph(0.12, 10, 8), [1, 0, 0])]), m, g, { shadow: false });
+    l.position.y = y; l.rotation.set((i - 1) * 0.22, 0, 0.16 - i * 0.14);
+    return l;
+  });
+  g.userData.material = m;
+  g.visible = false;
   return g;
 }
 export function createTargetRing() {
@@ -915,16 +985,16 @@ export const createUnit = (type) => UNIT_FACTORY[type]();
 export const createGhost = (type) => GHOST_FACTORY[type]();
 
 // ---------- Proyektil & bola energi (memakai material bersama) ----------
-export function createProjectile(type) {
+// level: tingkat Ustad, hanya dipakai Api Doa (sumbu +Z = arah terbang)
+export function createProjectile(type, level = 1) {
   const g = new THREE.Group();
   if (type === 'bambu') mesh(bake('dart', () => [at(cone(0.1, 0.42, 8), [0.42, 0, 0], [0, 0, -PI / 2]), at(cyl(0.1, 0.09, 0.5, 8), [-0.02, 0, 0], [0, 0, PI / 2])]), 'bamboo', g);
   else if (type === 'doa') {
-    mesh(bake('prayerCore', () => [at(sph(0.17, 16, 12))]), 'prayer', g, { shadow: false });
-    mesh(bake('prayerHalo', () => [at(sph(0.34, 16, 12))]), 'orbHalo', g, { shadow: false });
-  } else if (type === 'mantra') {
-    mesh(bake('prayerCore', () => [at(sph(0.17, 16, 12))]), 'mantra', g, { shadow: false });
-    const wheel = mesh(bake('mantraWheel', () => [at(tor(0.3, 0.025, 28)), ...[0, 1, 2].map((i) => at(box(0.56, 0.02, 0.02), [0, 0, 0], [0, 0, (i * PI) / 3]))]), 'mantra', g, { shadow: false });
-    wheel.rotation.y = PI / 2;
+    // lidah api: bola yang ditarik memanjang ke belakang
+    const tongue = (r, tail) => reshape(sph(r, 16, 12), (v) => { if (v.z < 0) { const k = -v.z / r; v.z *= 1 + tail * k; v.x *= 1 - 0.55 * k * k; v.y *= 1 - 0.55 * k * k; } });
+    mesh(bake('doaCore', () => [at(sph(0.12, 16, 12))]), 'doaCore', g, { shadow: false });
+    g.userData.flames = [mesh(bake('doaInner', () => [at(tongue(0.27, 1.5))]), `flame${Math.min(3, level)}`, g, { shadow: false })];
+    if (level > 1) g.userData.flames.push(mesh(bake('doaOuter', () => [at(tongue(0.38, 2.1))]), level > 2 ? 'flameBlue' : 'flame1', g, { shadow: false }));
   } else mesh(bake('waterball', () => [at(sph(0.23, 16, 12))]), 'water', g, { shadow: false });
   return g;
 }

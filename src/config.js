@@ -52,21 +52,22 @@ export const GHOSTS = {
 
 // Ustad muncul otomatis di teras. Hantu yang pernah terkena doanya lalu kalah
 // (oleh siapa pun) menambah prayedCount; `need` adalah syarat naik ke level itu.
-// range dalam satuan dunia (1 petak = 2), burst = jumlah doa beruntun per tembakan.
+// range dalam satuan dunia (1 petak = 2), speed = laju Api Doa, burst = jumlah doa beruntun per tembakan.
 export const USTAD = {
   wave: 2,
   x: -10.2, y: 0.5, z: -1,
   levels: [
-    { need: 0, range: 18.5, damage: 12, interval: 2.2, burst: 1, size: 0.8, slow: 0, push: 0, aura: 0.8, glow: 2, light: 2.5 },
-    { need: 3, range: 20.5, damage: 22, interval: 1.5, burst: 1, size: 1.15, slow: 0, push: 0, aura: 1.05, glow: 2.7, light: 4, text: 'Doanya semakin kuat.' },
-    { need: 7, range: 22, damage: 15, interval: 1.6, burst: 3, size: 1.2, slow: 1.5, push: 0.22, aura: 1.35, glow: 3.4, light: 6, text: 'Doa beruntun kini menahan langkah hantu.' },
-    { need: 14, range: 24, damage: 20, interval: 1.4, burst: 3, size: 1.4, slow: 2, push: 0.28, aura: 1.6, glow: 4.2, light: 8, text: 'Cahayanya menjangkau seluruh halaman!' },
+    { need: 0, range: 18.5, speed: 10, damage: 12, interval: 2.2, burst: 1, size: 0.8, slow: 0, push: 0, aura: 0.8, glow: 2, light: 2.5 },
+    { need: 3, range: 20.5, speed: 11, damage: 22, interval: 1.5, burst: 1, size: 1.15, slow: 0, push: 0, aura: 1.05, glow: 2.7, light: 4, text: 'Doanya semakin kuat.' },
+    { need: 7, range: 22, speed: 14, damage: 15, interval: 1.6, burst: 3, size: 1.2, slow: 1.5, push: 0.22, aura: 1.35, glow: 3.4, light: 6, text: 'Doa beruntun kini menahan langkah hantu.' },
+    { need: 14, range: 24, speed: 15.5, damage: 20, interval: 1.4, burst: 3, size: 1.4, slow: 2, push: 0.28, aura: 1.6, glow: 4.2, light: 8, text: 'Cahayanya menjangkau seluruh halaman!' },
   ],
 };
 
 // Biksu berdiri di samping Ustad mulai Wave 4. Ia hanya menyerang hantu SEA yang
-// dipilih pemain dengan menarik garis dari tubuhnya.
-export const BIKSU = { wave: 4, x: -10.2, y: 0.5, z: 1, damage: 26, interval: 0.8, slow: 1.2, aura: 0.95, glow: 2.6 };
+// dipilih pemain dengan menarik garis dari tubuhnya. dps = kerusakan per detik selama tali
+// mengikat, hold = pengali langkah hantu yang terikat.
+export const BIKSU = { wave: 4, x: -10.2, y: 0.5, z: 1, dps: 32, hold: 0.55, aura: 0.95, glow: 2.6 };
 
 // list diacak, lalu boss, lalu late (rombongan penutup) datang berurutan.
 export const WAVES = [
@@ -102,9 +103,9 @@ export const OFFENSE = {
 export const STAGES = [
   { name: 'Halaman Sepi', hint: 'Dijaga Ustad saja', energy: 250, fog: 300, seal: 500, fire: 1.7, ustad: 1, biksu: null, rebuild: 0,
     map: ['M.B..W...', 'M..B..P..', 'M..K.W...', 'M.B..P...', 'M.BB.W.P.'] },
-  { name: 'Dua Pendoa', hint: 'Ustad dan Biksu berjaga', energy: 450, fog: 500, seal: 500, fire: 2.4, ustad: 2, biksu: { damage: 16, interval: 1.3, slow: 0 }, rebuild: 0,
+  { name: 'Dua Pendoa', hint: 'Ustad dan Biksu berjaga', energy: 450, fog: 500, seal: 500, fire: 2.4, ustad: 2, biksu: { dps: 12, hold: 0.9 }, rebuild: 0,
     map: ['M.B.KW...', 'MB..B.PW.', 'M.K.B.W..', 'MB.B.WP..', 'M.BK.W.P.'] },
-  { name: 'Benteng Doa', hint: 'Tanaman yang hancur ditanam lagi', energy: 700, fog: 800, seal: 600, fire: 2.7, ustad: 2, biksu: { damage: 18, interval: 1.3, slow: 0 }, rebuild: 7,
+  { name: 'Benteng Doa', hint: 'Tanaman yang hancur ditanam lagi', energy: 700, fog: 800, seal: 600, fire: 2.7, ustad: 2, biksu: { dps: 14, hold: 0.9 }, rebuild: 7,
     map: ['MB.BKW.P.', 'M.BB.PW..', 'M.K.B.WP.', 'M.BKBWP..', 'MB.K.WWP.'] },
 ];
 
@@ -115,7 +116,7 @@ export const STAGES = [
 export const DUEL = {
   time: 180, prep: 12, snap: 0.09, biksuAt: 45, guard: 250,
   energy: 200, fog: 1500, regen: 8, seal: 500, speed: 1.2, fire: 1.3, ustad: 1, ustadMax: 2, sky: 11,
-  biksu: { damage: 20, interval: 1, slow: 0.6 },
+  biksu: { dps: 20, hold: 0.7 },
 };
 
 // ---------- Peran dan mode online ----------

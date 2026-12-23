@@ -90,8 +90,12 @@ export class AudioEngine {
   hit() { if (this.ready('hit', 0.07)) { this.tone(260, 130, 0.13, 0.16, 'sawtooth'); this.hiss('lowpass', 1200, 300, 0.08, 0.16); } }
   chew() { if (this.ready('chew', 0.25)) this.hiss('bandpass', 420, 240, 0.1, 0.28, 2); }
   ghostDie() { if (this.ready('die', 0.08)) { this.tone(520, 90, 0.7, 0.13, 'triangle', 0, 0.04); this.tone(534, 84, 0.75, 0.1, 'sine', 0, 0.05); } }
-  // doa Ustad: lonceng lembut dengan nada atas tipis
-  pray() { if (this.ready('pray', 0.09)) { this.tone(880, 876, 0.7, 0.09, 'sine', 0, 0.02); this.tone(1318, 1314, 0.5, 0.045, 'sine', 0.05, 0.02); } }
+  // Api Doa Ustad: kobaran pendek dengan sisa nada lonceng
+  pray() {
+    if (!this.ready('pray', 0.09)) return;
+    this.hiss('bandpass', 380, 1700, 0.32, 0.26, 0.9); this.hiss('lowpass', 900, 200, 0.42, 0.2);
+    this.tone(150, 70, 0.26, 0.13, 'triangle'); this.tone(880, 876, 0.5, 0.04, 'sine', 0.04, 0.02);
+  }
   bless() { if (this.ready('bless', 0.1)) [659, 880, 1318].forEach((f, i) => this.tone(f, f, 1.1, 0.07, 'sine', i * 0.11, 0.04)); }
   // doa memantul: "bonk" tumpul lalu nada bertanya "hah?"
   bonk() {
@@ -130,7 +134,13 @@ export class AudioEngine {
     const f = high ? 392 : 131, d = high ? 1.8 : 3.6, v = high ? 0.6 : 1;
     [[1, 0.24], [1.48, 0.1], [2.02, 0.12], [2.76, 0.06], [4.1, 0.03]].forEach(([m, g], i) => this.tone(f * m, f * m * 0.992, d / (1 + i * 0.35), g * v, 'sine', 0, 0.015));
   }
-  mantra() { if (this.ready('mantra', 0.1)) { this.tone(523, 520, 0.6, 0.08, 'sine', 0, 0.02); this.tone(262, 260, 0.7, 0.07, 'triangle', 0, 0.03); } }
+  // Tali Cahaya mengikat: tali ditarik kencang, lalu dengung lonceng halus
+  bind() {
+    if (!this.ready('bind', 0.2)) return;
+    this.tone(170, 640, 0.22, 0.11, 'sawtooth', 0, 0.08); this.hiss('bandpass', 700, 3200, 0.22, 0.12, 3);
+    [[1, 0.13], [2.01, 0.07], [2.97, 0.04]].forEach(([m, g], i) => this.tone(523 * m, 519 * m, 1.7 - i * 0.4, g, 'sine', 0.2, 0.012));
+    this.tone(131, 130, 1.5, 0.08, 'triangle', 0.2, 0.05);
+  }
   levelUp() {
     if (!this.ready('levelUp', 0.5)) return;
     [[262, 392, 523], [294, 440, 587], [392, 587, 784, 1175]].forEach((chord, i) => chord.forEach((f) => this.tone(f, f, i === 2 ? 2 : 0.7, 0.08, 'triangle', i * 0.26, 0.06)));

@@ -134,7 +134,7 @@ export class DuelHost extends Duel {
       aura: r2(this.aura), hit: this.lastHit, dmg: [round(this.damage.ghost_id), round(this.damage.ghost_sea)], seal: r2(this.seal.hp), sent: this.sent,
       units: game.units.filter((u) => !u.dead).map((u) => [u.id, UNIT_ORDER.indexOf(u.type), u.col, u.row, Math.ceil(u.hp)]),
       ghosts: game.ghosts.filter((g) => !g.dying).map((g) => [g.id, SUMMON_ORDER.indexOf(g.type), g.row, r2(g.x), r2(g.z), g.slow > 0 ? 1 : 0, g.breach && g.biting ? 1 : 0]),
-      ustad: ustad.level, biksu: biksu ? (biksu.target && !biksu.target.dying ? biksu.target.id : -1) : 0,
+      ustad: ustad.level, biksu: biksu ? 1 : 0, biksuTargetId: biksu?.target && !biksu.target.dying ? biksu.target.id : null,
       aim: biksu?.target ? round((max(0, biksu.target.hp) / biksu.target.def.hp) * 100) : 0,
       ev: this.events,
     });
@@ -285,19 +285,18 @@ export class DuelGuest extends Duel {
       else if (kind === 'boom' && u && !u.dead) game.explode(u);
       else if (kind === 'aura') this.calm(how);
       else if (kind === 'pray' && g && !g.dying) game.pray(game.ustad, USTAD.levels[game.ustad.level - 1], g);
-      else if (kind === 'chant' && g && !g.dying && game.biksu) { game.biksu.target = g; game.chant(game.biksu); }
       else if (kind === 'fell' && g && !g.dying) { g.prayed = how === 1; g.sealed = how === 2; game.fell(g); }
     }
   }
 
-  guards({ ustad: level, biksu: aim }, ghosts) {
+  guards({ ustad: level, biksu: here, biksuTargetId: aim }, ghosts) {
     const { game } = this, u = game.ustad;
     if (level !== u.level && USTAD.levels[level - 1]) {
       u.level = level;
       if (this.started) { u.surge = 1; game.fx.halo(u.obj.position, USTAD.levels[level - 1].aura); game.hooks.notice(`Ustad naik ke Level ${level}`, this.monk ? 'Doanya makin kuat melawan hantu lokal' : this.part === 'ghost_sea' ? 'Hantu lokal makin rawan' : this.part === 'ghost_id' ? 'Hantumu makin rawan doa' : 'Hantu lokal makin rawan. Selingi dengan hantu SEA.'); }
       game.hooks.ustad(u);
     }
-    if (aim && !game.biksu) {
+    if (here && !game.biksu) {
       game.spawnBiksu(this.stage.biksu, true);
       game.hooks.guards(game);
       if (this.started) game.hooks.notice('Biksu tiba!', 'Penjaga kini bisa memburu hantu Asia Tenggara');
@@ -305,7 +304,7 @@ export class DuelGuest extends Duel {
     if (!game.biksu) return;
     if (this.wish && (aim === this.wish.id || this.local > this.wish.until)) this.wish = null;
     if (this.wish) aim = this.wish.id;
-    const target = aim > 0 ? ghosts.get(aim) : null;
+    const target = aim ? ghosts.get(aim) : null;
     if (target && target !== game.biksu.target) game.lockTarget(target);
     game.biksu.target = target && !target.dying ? target : null;
   }

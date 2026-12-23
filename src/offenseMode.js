@@ -3,7 +3,7 @@
 // pergerakan, tembakan, dan render yang dipakai bersama kedua mode.
 import * as THREE from 'three';
 import { createGhostKingSealModel, createTargetRing } from './models.js';
-import { ROWS, COLS, UNITS, GHOSTS, SUMMONS, SUMMON_ORDER, OFFENSE, STAGES, SPAWN_X, FIRE_X, BIKSU, colToX, rowToZ } from './config.js';
+import { ROWS, COLS, UNITS, GHOSTS, SUMMONS, SUMMON_ORDER, OFFENSE, STAGES, SPAWN_X, FIRE_X, colToX, rowToZ } from './config.js';
 
 const { sin, cos, min, max, random, PI } = Math;
 const LETTERS = { M: 'melati', B: 'bambu', K: 'kendi', W: 'bawang', P: 'petasan' };
@@ -125,20 +125,6 @@ export class OffenseMode {
     let best = null;
     for (const g of ghosts) if (!g.dying && g.def.origin === 'SEA' && g.x < FIRE_X && (!best || g.x < best.x)) best = g;
     if (best) this.game.lockTarget(best);
-  }
-  // Garis emas dari Biksu ke hantu yang sedang diincarnya.
-  drawBeam(beam, time) {
-    const b = this.game.biksu, t = b?.target;
-    beam.visible = !!t && !t.dying && !t.gone;
-    if (!beam.visible) return;
-    beam.position.set(BIKSU.x + 0.35, BIKSU.y + 1.35, BIKSU.z + 0.15);
-    v.set(t.obj.position.x, t.obj.position.y + t.def.height * 0.5, t.obj.position.z);
-    beam.lookAt(v);
-    const w = 0.7 + b.cast * 0.7;
-    beam.scale.set(w, w, max(0.01, beam.position.distanceTo(v)));
-    const { core, halo } = beam.userData;
-    core.emissive.set(0xffc040); core.emissiveIntensity = 2.4 + b.cast * 3 + sin(time * 9) * 0.3;
-    halo.color.copy(core.emissive); halo.opacity = 0.14 + b.cast * 0.2;
   }
 
   // ---------- Kiriman pemain ----------
@@ -289,7 +275,6 @@ export class OffenseMode {
     this.game.dynamic.remove(this.seal.obj, ...this.gates);
     this.seal.obj.userData.dispose();
     this.gates.forEach((r) => r.material.dispose());
-    this.game.beam.visible = false;
     this.game.controls.enabled = true;
   }
 }

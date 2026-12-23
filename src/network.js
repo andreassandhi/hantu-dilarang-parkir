@@ -1,6 +1,6 @@
 // Pembungkus PeerJS dengan pola bintang: satu host (Penjaga) dan satu atau dua tamu.
 // Data game mengalir langsung antar browser; server PeerJS hanya mempertemukan pemain.
-const VERSION = 2; // naikkan bila bentuk pesan berubah
+const VERSION = 3; // naikkan bila bentuk pesan berubah
 const PREFIX = 'hantu-dilarang-parkir-';
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // tanpa huruf dan angka yang mirip
 export const CODE_LENGTH = 5;
