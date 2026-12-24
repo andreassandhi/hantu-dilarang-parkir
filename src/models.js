@@ -136,7 +136,7 @@ const MATS = {
   flame3: () => flame(0xffa01c, 3.2),
   flameBlue: () => flame(0x1460ff, 3.2),
   // Tali Cahaya Biksu
-  rope: () => glow(0xffaa22, 3.2, 0x3a1e04),
+  biksuRope: () => glow(0xffaa22, 3.2, 0x3a1e04),
   skinWet: () => std(null, { color: 0x7fa3b8, roughness: 0.12, metalness: 0.05 }),
   clothWet: () => std('cloth', { side: THREE.DoubleSide, bumpScale: 3, color: 0x6f93a8, roughness: 0.45 }),
   rags: () => std('cloth', { side: THREE.DoubleSide, bumpScale: 3, color: 0x5c2f30 }),
@@ -450,7 +450,7 @@ export function createRope() {
   const { knots, seg, sides } = ROPE, pts = Array.from({ length: knots }, (_, i) => new THREE.Vector3(i, 0, 0));
   const curve = new THREE.CatmullRomCurve3(pts), geo = new THREE.TubeGeometry(curve, seg, 0.05, sides);
   geo.attributes.position.setUsage(THREE.DynamicDrawUsage); geo.attributes.normal.setUsage(THREE.DynamicDrawUsage);
-  const rope = new THREE.Mesh(geo, mat('rope').clone()), strands = strandTexture();
+  const rope = new THREE.Mesh(geo, mat('biksuRope').clone()), strands = strandTexture();
   rope.material.emissiveMap = strands;
   rope.frustumCulled = false; rope.visible = false;
   const p = new THREE.Vector3(), q = new THREE.Vector3(), tan = new THREE.Vector3(), nor = new THREE.Vector3(), bin = new THREE.Vector3(), dir = new THREE.Vector3(), side = new THREE.Vector3();
@@ -489,7 +489,7 @@ export function createRope() {
 }
 // Simpul cahaya yang melilit tubuh hantu: tiga lilitan tipis berjari-jari 1.
 export function createKnot() {
-  const g = new THREE.Group(), m = mat('rope').clone();
+  const g = new THREE.Group(), m = mat('biksuRope').clone();
   g.userData.loops = [-0.2, 0, 0.2].map((y, i) => {
     const l = mesh(bake('ropeLoop', () => [at(new THREE.TorusGeometry(1, 0.055, 8, 40), [0, 0, 0], [PI / 2, 0, 0]), at(sph(0.12, 10, 8), [1, 0, 0])]), m, g, { shadow: false });
     l.position.y = y; l.rotation.set((i - 1) * 0.22, 0, 0.16 - i * 0.14);
