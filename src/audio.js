@@ -121,6 +121,7 @@ export class AudioEngine {
     for (let i = 0; i < n; i++) { const f = 1500 + Math.random() * 2200; this.tone(f, f * 0.93, 0.22, 0.05, 'triangle', i * (big ? 0.12 : 0.035)); }
     this.tone(150, 62, 0.22, big ? 0.36 : 0.2); this.hiss('highpass', 3200, 5200, 0.12, 0.09);
   }
+  slam() { if (this.ready('slam', 0.2)) { this.tone(110, 28, 0.7, 0.5); this.hiss('lowpass', 700, 90, 0.5, 0.4); } }
   // Raja Hantu bebas: ledakan kaca, gong besar, lalu paduan nada yang naik
   freedom() {
     if (!this.ready('freedom', 1)) return;

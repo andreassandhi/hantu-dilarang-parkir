@@ -8,10 +8,11 @@ import { FXAAPass } from 'three/examples/jsm/postprocessing/FXAAPass.js';
 import { createEnvironment, createUnit, createGhost, createProjectile, createOrb, createUstadModel, createBiksuModel, createRope, createKnot, createTargetRing, createGhostKingSealModel, createTierAura, createFogBank, createRain, createGrave } from './models.js';
 import { Effects } from './effects.js';
 import { OffenseMode } from './offenseMode.js';
+import { KingFight } from './kingFight.js';
 import { DuelHost, DuelGuest } from './duelMode.js';
 import {
   ROWS, COLS, TILE, ORB_VALUE, ORB_LIFETIME, SPAWN_X, FIRE_X, HOUSE_X,
-  UNITS, UNIT_ORDER, GHOSTS, USTAD, BIKSU, OFFENSE, MERGE, NIGHTS, QUICK, FOG_X, TIERS, ghostDef, waveSize, colToX, rowToZ,
+  UNITS, UNIT_ORDER, GHOSTS, USTAD, BIKSU, OFFENSE, MERGE, NIGHTS, QUICK, ENDLESS, LEVELS, endlessWave, endlessHp, FOG_X, TIERS, ghostDef, waveSize, colToX, rowToZ,
 } from './config.js';
 
 const { sin, cos, abs, max, min, PI } = Math;
@@ -49,6 +50,7 @@ export class Game {
     this.selected = null; this.shovel = false; this.hover = null;
     this.ustad = null; this.biksu = null; this.drag = null;
     this.offense = null; // terisi di Mode Penyerang dan 1v1, yaitu saat ada Segel Raja Hantu
+    this.king = null; // boss Stage 10
     this.serial = 0; // nomor unit dan hantu, dipakai mencocokkan layar kedua pemain
     this.units = []; this.ghosts = []; this.shots = []; this.orbs = [];
     this.gaps = [];
@@ -367,8 +369,9 @@ export class Game {
   clearSelection() { this.selected = null; this.shovel = false; this.hooks.selection(this); }
 
   // ---------- Status permainan ----------
-  resetState(night = QUICK) {
-    this.night = night;
+  resetState(night = QUICK, level = LEVELS.normal) {
+    this.night = night; this.level = level;
+    this.waves = night.endless ? [endlessWave(0)] : night.waves;
     this.shades.forEach((m, r) => { m.visible = !night.rows.includes(r); });
     this.fogBank.visible = night.fog;
     this.rain.visible = night.rain;
@@ -377,23 +380,24 @@ export class Game {
     this.tombs.forEach((m, i) => { const at = night.graves[i]; m.visible = !!at; if (at) m.position.set(colToX(at[1]), 0, rowToZ(at[0])); });
     this.result = { lost: 0, petasan: 0, melati: 0 }; // bahan penilaian bintang
     this.boss = null;
-    this.energy = night.energy;
+    this.energy = night.energy + level.energy;
     this.cooldowns = Object.fromEntries(UNIT_ORDER.map((t) => [t, 0]));
     this.grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
     this.wave = -1; this.queue = []; this.spawnTimer = 0; this.nextWave = night.prep; this.waveAge = 0;
     this.skyTimer = 4; this.killed = 0; this.endTimer = 0;
-    this.total = night.waves.reduce((n, w) => n + waveSize(w), 0);
+    this.total = this.waves.reduce((n, w) => n + waveSize(w), night.king ? 1 : 0);
     this.invaded = false;
     this.selected = null; this.shovel = false;
   }
 
-  // stage: null untuk Main Cepat, { night: indeks } untuk kampanye, angka untuk stage Mode Penyerang,
+  // stage: null untuk Main Cepat, { night: indeks, level } untuk kampanye, { endless: true }, angka untuk stage Mode Penyerang,
   // atau { duel: 'host' | peran tamu, mode, link } untuk permainan online
   start(stage = null) {
     const seat = () => this.offense && `${this.offense.role} ${this.offense.part}`;
     const old = seat(), moved = this.offense?.finale > 0; // sinematik menggeser kamera
     this.cleanup();
-    this.resetState(NIGHTS[stage?.night]);
+    this.resetState(stage?.endless ? ENDLESS : NIGHTS[stage?.night], LEVELS[stage?.level]);
+    if (this.night.king) this.king = new KingFight(this);
     this.state = 'playing'; this.paused = false;
     // tiap mode mendaftarkan diri ke this.offense
     if (stage?.duel) new (stage.duel === 'host' ? DuelHost : DuelGuest)(this, stage.link, stage.mode, stage.duel);
@@ -408,7 +412,8 @@ export class Game {
     }
     this.hooks.selection(this);
     this.hooks.hud(this);
-    if (this.night.intro) this.hooks.notice(`Stage ${stage.night + 1}: ${this.night.name}`, this.night.intro);
+    if (this.night.endless) this.hooks.notice(this.night.name, this.night.intro);
+    else if (this.night.intro) this.hooks.notice(`Stage ${stage.night + 1}: ${this.night.name}`, this.night.intro);
     else this.hooks.notice('Siapkan pertahanan', 'Tanam Bunga Melati dulu untuk mengumpulkan energi');
   }
 
@@ -422,6 +427,7 @@ export class Game {
   cleanup() {
     this.endDrag(false);
     if (this.offense) { this.offense.dispose(); this.offense = null; }
+    if (this.king) { this.king.dispose(); this.king = null; }
     if (this.biksu) { this.dynamic.remove(this.biksu.obj); this.biksu.obj.userData.dispose(); this.biksu = null; }
     this.lockRing.visible = this.rope.visible = this.knot.visible = false;
     for (const e of [...this.units, ...this.ghosts]) { this.dynamic.remove(e.obj); e.obj.userData.dispose(); }
@@ -516,7 +522,7 @@ export class Game {
   }
 
   spawnGhost(type, row = Math.floor(Math.random() * ROWS)) {
-    const def = GHOSTS[type], obj = createGhost(type), z = rowToZ(row);
+    const def = ghostDef(type, 1, this.level.hp), obj = createGhost(type), z = rowToZ(row);
     obj.position.set(SPAWN_X + Math.random() * 0.8, 0, z);
     obj.scale.setScalar(GHOST_SCALE * (def.scale || 1));
     this.dynamic.add(obj);
@@ -540,7 +546,7 @@ export class Game {
   // Hanya host atau pemain tunggal yang menggabungkan; tamu menerima tier lewat potret keadaan.
   mergeGhosts() {
     if (this.replica || (!this.offense && (!this.night.merge || this.wave < this.night.merge - 1))) return;
-    const free = (g) => g.tier < TIERS.length && !g.dying && !g.gone && !g.breach && !g.leap && g.rest <= 0 && g.hp > 0;
+    const free = (g) => g.tier < this.level.cap && !g.dying && !g.gone && !g.breach && !g.leap && g.rest <= 0 && g.hp > 0;
     const list = this.ghosts;
     for (let i = 0; i < list.length; i++) {
       const a = list[i];
@@ -572,7 +578,7 @@ export class Game {
   }
 
   evolve(g, tier, loud = true) {
-    g.tier = tier; g.def = ghostDef(g.type, tier);
+    g.tier = tier; g.def = ghostDef(g.type, tier, this.level.hp);
     const { obj } = g;
     if (g.aura) obj.remove(g.aura);
     obj.add(g.aura = createTierAura(tier, g.def.origin));
@@ -615,6 +621,7 @@ export class Game {
     if (g.dying || (source === 'ustad' && g.def.immuneToUstad)) return;
     g.flash = source === 'biksu' ? 0.6 : 1; g.flashColor = source ? BLESSED : FLASH;
     if (this.replica) { if (!source) this.audio.hit(); return; }
+    if (g.type === 'raja') dmg = this.king.absorb(g, dmg, source);
     g.hp -= dmg;
     if (source === 'ustad') g.prayed = true;
     if (source === 'biksu') g.sealed = true;
@@ -628,6 +635,7 @@ export class Game {
     this.emit('fell', g.id, g.prayed ? 1 : g.sealed ? 2 : 0);
     g.dying = 0.001;
     this.killed += g.souls;
+    if (g.type === 'raja') this.king.fallen(g);
     if (g.def.fog && Math.random() < g.def.fog) this.fx.fog(v1.set(g.x, 0.5, g.z));
     v1.set(g.x, 1, g.z);
     if (g.prayed || g.sealed) { this.fx.bless(v1); this.audio.bless(); if (g.prayed) for (let i = 0; i < g.souls; i++) this.addPrayed(); } else { this.fx.spirit(v1); this.audio.ghostDie(); }
@@ -647,7 +655,15 @@ export class Game {
 
   startWave() {
     this.wave++; this.waveAge = 0;
-    const { waves, ustad, biksu } = this.night, w = waves[this.wave], pool = Object.entries(w.list).flatMap(([t, n]) => Array(n).fill(t));
+    if (this.night.endless) {
+      // wave berikutnya selalu disiapkan, jadi wave terakhir tidak pernah tercapai
+      this.waves.push(endlessWave(this.wave + 1));
+      this.total += waveSize(this.waves.at(-1));
+      this.level = { ...this.level, hp: endlessHp(this.wave) };
+      this.hooks.reached(this.wave + 1);
+    }
+    this.king?.crack(this.wave);
+    const { waves } = this, { ustad, biksu } = this.night, w = waves[this.wave], pool = Object.entries(w.list).flatMap(([t, n]) => Array(n).fill(t));
     for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
     if (this.wave === 0) pool.sort((a, b) => (a === 'tuyul') - (b === 'tuyul')); // pocong lambat dulu
     this.queue = [...pool, ...w.boss, ...w.late];
@@ -689,6 +705,9 @@ export class Game {
   // Target doa: hantu lokal terdekat didahulukan. Hantu yang kebal hanya diincar
   // kalau tidak ada hantu lokal dalam jangkauan (dan doanya akan memantul).
   prayerTarget(x, z, range) {
+    // Raja Hantu yang sedang diikat Biksu didahulukan, karena doa itulah pembuka perisainya
+    const tied = this.biksu?.target;
+    if (tied?.type === 'raja' && !tied.dying && Math.hypot(tied.x - x, tied.z - z) < range) return tied;
     return this.nearestGhost(x, z, range, false) || this.nearestGhost(x, z, range, true);
   }
 
@@ -812,9 +831,12 @@ export class Game {
     this.hooks.notice('Biksu Tiba!', 'Tarik garis dari Biksu ke hantu Asia Tenggara untuk mengalahkannya.');
   }
 
+  // Hantu SEA, atau Raja Hantu setelah ia murka.
+  canBind(g) { return g.def.origin === 'SEA' || (g.type === 'raja' && this.king?.phase === 3); }
+
   lockTarget(g) {
     const b = this.biksu;
-    if (!b || g.dying || g.gone || g.def.origin !== 'SEA') return false;
+    if (!b || g.dying || g.gone || !this.canBind(g)) return false;
     if (b.target !== g) b.grip = 0;
     b.target = g; b.surge = 1;
     this.audio.bind();
@@ -837,7 +859,7 @@ export class Game {
         if (dist < bd) { bd = dist; best = g; }
       }
       d.target = best;
-      const ok = best?.def.origin === 'SEA';
+      const ok = !!best && this.canBind(best);
       if (best) v2.set(best.obj.position.x, best.obj.position.y + best.def.height * 0.5, best.obj.position.z);
       else {
         // tanpa target, ujung garis mengikuti penunjuk pada ketinggian dada
@@ -870,7 +892,7 @@ export class Game {
     if (commit) {
       this.updateDrag();
       if (d.target && this.lockTarget(d.target)) this.offense?.aimed?.(d.target);
-      else if (d.target) { this.audio.deny(); this.hooks.shrug(d.target, 'Itu urusan Ustad!'); }
+      else if (d.target) { this.audio.deny(); this.hooks.shrug(d.target, d.target.type === 'raja' ? 'Belum bisa diikat!' : 'Itu urusan Ustad!'); }
     }
     this.drag = null;
     this.controls.enabled = true;
@@ -893,7 +915,7 @@ export class Game {
     parts.staff.rotation.x = 1.0 - ready * 0.1 + c * 0.55;
     parts.head.rotation.x = 0.13 + sin(t * 1.4 - 0.5) * 0.05 - ready * 0.12;
     parts.body.rotation.x = c * 0.1; parts.body.position.y = breathe * 0.01;
-    const waiting = this.leadsBiksu && !b.target && !this.drag && this.ghosts.some((g) => !g.dying && g.def.origin === 'SEA' && !g.veiled && g.x < FIRE_X);
+    const waiting = this.leadsBiksu && !b.target && !this.drag && this.ghosts.some((g) => !g.dying && this.canBind(g) && !g.veiled && g.x < FIRE_X);
     const call = waiting ? 0.5 + 0.5 * sin(t * 6) : 0; // aura berkedip mengajak pemain menarik garis
     parts.aura.scale.setScalar(BIKSU.aura * k * (1 + b.surge * 0.35 + call * 0.12 + sin(t * 1.6) * 0.03) + 0.01);
     parts.aura.rotation.y -= dt * (b.target ? 1.3 : 0.35);
@@ -982,7 +1004,8 @@ export class Game {
       this.rain.userData.fall(this.time);
       if (Math.random() < dt * 24) this.fx.drop(v1.set((Math.random() - 0.5) * COLS * TILE, 0.06, (Math.random() - 0.5) * ROWS * TILE));
     }
-    if (this.wave === this.night.waves.length - 1 && !this.queue.length && !this.ghosts.length) {
+    this.king?.update(dt);
+    if (this.wave === this.waves.length - 1 && (!this.king || this.king.over) && !this.queue.length && !this.ghosts.length) {
       this.endTimer += dt;
       if (this.endTimer > 0.8) this.finish(true);
     }
@@ -1007,10 +1030,10 @@ export class Game {
           this.lastRow = row;
           this.arrive(this.queue.shift(), row);
         }
-        this.spawnTimer = this.night.waves[this.wave].gap * (0.8 + Math.random() * 0.4);
+        this.spawnTimer = this.waves[this.wave].gap * this.level.gap * (0.8 + Math.random() * 0.4);
         if (!this.queue.length) this.nextWave = 25;
       }
-    } else if (this.wave < this.night.waves.length - 1) {
+    } else if (this.wave < this.waves.length - 1) {
       if (this.wave >= 0 && !this.ghosts.length) this.nextWave = min(this.nextWave, 5);
       this.nextWave -= dt;
       if (this.nextWave <= 0) this.startWave();
@@ -1021,8 +1044,10 @@ export class Game {
   arrive(entry, row) {
     const [type, tier] = entry.split(':'), g = this.spawnGhost(type, row);
     if (!tier) return;
-    this.evolve(g, +tier, false);
-    g.hp = g.def.hp; this.boss = g;
+    this.evolve(g, min(+tier, this.level.cap), false);
+    g.hp = g.def.hp;
+    if (+tier < 3) return;
+    this.boss = g;
     this.audio.wave();
     this.hooks.notice(`${g.def.name} Murka!`, 'Mini boss datang. Siapkan tembok dan tembakan terkuatmu', true);
   }
@@ -1136,6 +1161,7 @@ export class Game {
       return;
     }
 
+    if (g.type === 'raja') return this.king.move(g, dt);
     g.rest = max(0, g.rest - dt);
     if (g.pop) {
       g.pop = max(0, g.pop - dt / 0.5);
@@ -1379,7 +1405,8 @@ export class Game {
     const lamp = this.fx.light;
     if (this.fx.flash) lamp.position.copy(this.fx.flashAt);
     else if (fire) lamp.position.set(fire.x, 1.5, fire.z + 0.4);
-    if (this.offense && !this.fx.flash && !fire) this.offense.lamp(lamp, this.time);
+    const keeper = this.offense || this.king;
+    if (keeper && !this.fx.flash && !fire) keeper.lamp(lamp, this.time);
     else {
       lamp.color.set(0xffa050);
       lamp.distance = this.fx.flash ? 16 : 6;

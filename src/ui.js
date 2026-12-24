@@ -1,7 +1,7 @@
-import { UNITS, UNIT_ORDER, USTAD, NIGHTS, NIGHTS_SOON, GHOSTS, COUNTRIES, SUMMONS, SUMMON_ORDER, STAGES, ROLES, AURA, waveSize } from './config.js';
+import { UNITS, UNIT_ORDER, USTAD, NIGHTS, LEVELS, GHOSTS, COUNTRIES, SUMMONS, SUMMON_ORDER, STAGES, ROLES, AURA, waveSize } from './config.js';
 import { Lobby } from './lobby.js';
 import { cachedStats, getPlayStats, recordGameStart, formatWib } from './stats.js';
-import { starsOf, countStars, unlocked, recordNight } from './progress.js';
+import { starsOf, countStars, unlocked, angkerOpen, wonAngker, endlessOpen, endlessBest, recordNight, recordEndless } from './progress.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -59,7 +59,7 @@ export class UI {
     this.buildMap();
     $('play').addEventListener('click', () => this.begin(null));
     $('again').addEventListener('click', () => { if (this.stage?.duel) { this.audio.click(); this.lobby.ready(); } else this.begin(this.stage); });
-    $('next').addEventListener('click', () => this.begin(this.stage?.night >= 0 ? { night: this.stage.night + 1 } : this.stage + 1));
+    $('next').addEventListener('click', () => this.begin(this.stage?.night >= 0 ? this.nextNight() : this.stage + 1));
     for (const id of ['toMenu', 'quit']) $(id).addEventListener('click', () => this.openMenu());
     $('aura').addEventListener('click', () => game.offense?.cast?.());
     $('shovel').addEventListener('click', () => game.toggleShovel());
@@ -107,7 +107,8 @@ export class UI {
 
   // ---------- Peta stage kampanye ----------
   buildMap() {
-    [...NIGHTS.map((n) => n.name), ...NIGHTS_SOON].forEach((name, i) => {
+    this.level = 'normal';
+    NIGHTS.forEach(({ name }, i) => {
       const li = document.createElement('li'), b = document.createElement('button');
       b.type = 'button'; b.innerHTML = `<b>${i + 1}</b><span>${name}</span><i></i>`;
       b.addEventListener('click', () => { this.audio.click(); this.pickNight(i); });
@@ -116,8 +117,19 @@ export class UI {
     $('campaign').addEventListener('click', () => { this.audio.unlock(); this.openMap(); });
     $('mapBack').addEventListener('click', () => { this.audio.click(); $('map').hidden = true; $('menu').hidden = false; });
     $('toMap').addEventListener('click', () => { this.openMenu(); this.openMap(); });
-    $('mapStart').addEventListener('click', () => this.begin({ night: this.picked }));
+    for (const [key, l] of Object.entries(LEVELS)) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.dataset.level = key; b.textContent = l.name;
+      b.addEventListener('click', () => { this.audio.click(); this.level = key; this.pickNight(this.picked); });
+      $('levels').append(b);
+    }
+    $('mapStart').addEventListener('click', () => this.begin({ night: this.picked, level: this.level }));
+    $('endless').addEventListener('click', () => this.begin({ endless: true }));
     this.paintCampaign();
+  }
+  nextNight() {
+    const night = this.stage.night + 1;
+    return { night, level: this.stage.level === 'angker' && !angkerOpen(starsOf()[night]) ? 'normal' : this.stage.level };
   }
   paintCampaign() {
     const stars = starsOf(), got = stars.reduce((a, b) => a + countStars(b), 0);
@@ -127,28 +139,38 @@ export class UI {
     this.audio.click();
     const stars = starsOf(), open = NIGHTS.map((_, i) => unlocked(i, stars));
     [...$('path').children].forEach((li, i) => {
-      const n = countStars(stars[i] || 0), b = li.firstElementChild, soon = i >= NIGHTS.length;
-      li.className = soon ? 'soon' : !open[i] ? 'locked' : n ? 'done' : 'open';
-      b.lastElementChild.textContent = soon ? 'Segera hadir' : !open[i] ? 'Terkunci' : '★'.repeat(n) + '☆'.repeat(3 - n);
-      b.setAttribute('aria-label', `Stage ${i + 1}, ${b.children[1].textContent}, ${soon ? 'segera hadir' : open[i] ? `${n} dari 3 bintang` : 'terkunci'}`);
+      const n = countStars(stars[i]), b = li.firstElementChild, hard = wonAngker(stars[i]);
+      li.className = !open[i] ? 'locked' : n ? 'done' : 'open';
+      li.classList.toggle('angker', hard);
+      b.lastElementChild.textContent = !open[i] ? 'Terkunci' : '★'.repeat(n) + '☆'.repeat(3 - n);
+      b.setAttribute('aria-label', `Stage ${i + 1}, ${b.children[1].textContent}, ${open[i] ? `${n} dari 3 bintang${hard ? ', menang di Angker' : ''}` : 'terkunci'}`);
     });
+    const free = endlessOpen(stars), best = endlessBest();
+    $('endless').disabled = !free;
+    $('endlessInfo').textContent = !free ? `Terbuka setelah menang di Stage ${NIGHTS.length}` : best ? `Rekor: wave ${best}` : 'Belum ada rekor';
     // langsung menunjuk stage terbuka yang belum dimenangkan
     const next = open.findIndex((ok, i) => ok && !(stars[i] & 1));
     this.pickNight(next < 0 ? NIGHTS.length - 1 : next);
     $('menu').hidden = true; $('map').hidden = false;
   }
   pickNight(i) {
-    const n = NIGHTS[i], stars = starsOf(), open = !!n && unlocked(i, stars);
+    const n = NIGHTS[i], stars = starsOf(), open = unlocked(i, stars), hard = open && angkerOpen(stars[i]);
+    if (this.level === 'angker' && !hard) this.level = 'normal';
+    for (const b of $('levels').children) {
+      b.disabled = !open || (b.dataset.level === 'angker' && !hard);
+      b.setAttribute('aria-pressed', b.dataset.level === this.level);
+    }
+    $('levelInfo').textContent = !open ? '' : LEVELS[this.level].info || (hard ? 'Aturan asli stage ini.' : 'Menang di Normal untuk membuka Angker.');
     [...$('path').children].forEach((li, k) => li.firstElementChild.setAttribute('aria-pressed', k === i));
     this.picked = i;
-    $('mapTitle').textContent = `Stage ${i + 1}: ${n ? n.name : NIGHTS_SOON[i - NIGHTS.length]}`;
-    $('mapInfo').textContent = !n ? 'Stage ini masih disiapkan.' : open ? `Baru: ${n.fresh}. ${n.waves.length} wave.` : `Menangkan Stage ${i} dulu untuk membukanya.`;
+    $('mapTitle').textContent = `Stage ${i + 1}: ${n.name}`;
+    $('mapInfo').textContent = open ? `Baru: ${n.fresh}. ${n.waves.length} wave${n.king ? ' lalu boss' : ''}.` : `Menangkan Stage ${i} dulu untuk membukanya.`;
     this.paintGoals($('mapGoals'), n, stars[i]);
     $('mapStart').disabled = !open;
   }
   paintGoals(list, n, bits) {
-    list.hidden = !n;
-    if (n) list.innerHTML = ['Menang', ...n.goals.map((g) => g.text)].map((t, k) => `<li class="${bits & (1 << k) ? 'got' : ''}"><i aria-hidden="true">${bits & (1 << k) ? '★' : '☆'}</i>${t}</li>`).join('');
+    list.hidden = false;
+    list.innerHTML = ['Menang', ...n.goals.map((g) => g.text)].map((t, k) => `<li class="${bits & (1 << k) ? 'got' : ''}"><i aria-hidden="true">${bits & (1 << k) ? '★' : '☆'}</i>${t}</li>`).join('');
   }
 
   // ---------- Statistik di Menu Utama ----------
@@ -260,7 +282,7 @@ export class UI {
       if (bump) $('energy').animate([{ transform: 'scale(1.14)' }, { transform: 'none' }], { duration: 220 });
       return this.tick(g);
     }
-    $('wave').textContent = g.wave < 0 ? 'Persiapan' : `Wave ${g.wave + 1} dari ${g.night.waves.length}`;
+    $('wave').textContent = g.wave < 0 ? 'Persiapan' : g.night.endless ? `Wave ${g.wave + 1}, rekor ${endlessBest()}` : g.king?.phase > 1 ? 'Lawan Raja Hantu' : `Wave ${g.wave + 1} dari ${g.waves.length}`;
     $('fill').style.width = `${(g.killed / g.total) * 100}%`;
     $('bar').setAttribute('aria-valuenow', Math.round((g.killed / g.total) * 100));
     if (bump) $('energy').animate([{ transform: 'scale(1.14)' }, { transform: 'none' }], { duration: 220 });
@@ -276,7 +298,7 @@ export class UI {
     }
     const boss = g.boss && !g.boss.gone ? g.boss : null;
     if ($('boss').hidden === !!boss) $('boss').hidden = !boss;
-    if (boss) { this.write('bossName', `${boss.def.name} Lv.${boss.tier}`); $('bossFill').style.width = `${(Math.max(0, boss.hp) / boss.def.hp) * 100}%`; }
+    if (boss) { this.write('bossName', boss.title || `${boss.def.name} Lv.${boss.tier}`); $('bossFill').style.width = `${(Math.max(0, boss.hp) / boss.def.hp) * 100}%`; }
     if (!g.offense) return;
     // teks hanya ditulis saat berubah agar tidak memicu tata letak tiap bingkai
     const { seal, fog } = g.offense, line = `Segel Raja Hantu ${Math.ceil(seal.hp)}/${seal.max}`, mist = `Kabut malam: ${Math.ceil(fog)}`;
@@ -337,7 +359,7 @@ export class UI {
     for (const t of UNIT_ORDER) this.cards[t].hidden = !game.night.units.includes(t);
     $('bar').querySelectorAll('i').forEach((m) => m.remove());
     let sum = 0;
-    for (const w of game.night.waves.slice(0, -1)) {
+    for (const w of game.waves.slice(0, -1)) {
       const mark = document.createElement('i');
       mark.style.left = `${((sum += waveSize(w)) / game.total) * 100}%`;
       $('bar').append(mark);
@@ -385,7 +407,8 @@ export class UI {
     else if (o) {
       $('endTitle').textContent = won ? 'Raja Hantu bebas!' : 'Energi Mistis habis';
       $('endText').textContent = won ? `Segel pecah setelah ${o.sent} hantu dikirim. Halaman Pak Ustad kini milik kalian.` : `Segel masih tersisa ${Math.ceil(o.seal.hp)} dari ${o.seal.max}. Coba jalur lain, atau pancing Biksu dengan hantu murah.`;
-    } else if (level >= 0) this.endNight(won, g, level);
+    } else if (level >= 0) this.endNight(won, g, level, this.stage.level);
+    else if (g.night.endless) this.endEndless(g);
     else this.endClassic(won, g);
     $('end').classList.toggle('lost', !won);
     setTimeout(() => { if (g.state === 'won' || g.state === 'lost') $('end').hidden = false; }, o?.finale ? 200 : 900);
@@ -404,12 +427,18 @@ export class UI {
     else if (mode === 'race') $('endText').textContent = won ? 'Kamu menang! Serangan terakhir ke segel datang dari pasukanmu.' : `${by} mendaratkan serangan terakhir dan menang.`;
     else $('endText').textContent = `Kamu menang! Segel pecah setelah ${sent} hantu dikirim.`;
   }
-  endNight(won, g, i) {
-    const n = NIGHTS[i], bits = won ? recordNight(i, g.result) : 0, lost = g.result.lost;
+  reached(wave) { recordEndless(wave); }
+  endEndless(g) {
+    $('toMap').hidden = false;
+    $('endTitle').textContent = `Bertahan sampai wave ${g.wave + 1}`;
+    $('endText').textContent = `${g.killed} hantu diusir. ${g.wave + 1 >= endlessBest() ? 'Ini rekor terjauhmu.' : `Rekormu wave ${endlessBest()}.`}`;
+  }
+  endNight(won, g, i, level = 'normal') {
+    const n = NIGHTS[i], bits = won ? recordNight(i, g.result, level) : 0, lost = g.result.lost;
     $('toMap').hidden = false;
     this.paintGoals($('endGoals'), n, bits);
-    $('endTitle').textContent = won ? `Stage ${i + 1} selesai!` : 'Rumah kemasukan hantu';
-    $('endText').textContent = won ? `${g.killed} hantu diusir, ${lost ? `${lost} tanaman hancur` : 'semua tanaman selamat'}.${i === NIGHTS.length - 1 ? ' Kamu sudah menamatkan semua stage yang ada.' : ''}` : `Kamu mengusir ${g.killed} dari ${g.total} hantu. Coba susun pertahanan yang lain.`;
+    $('endTitle').textContent = won ? (n.king ? 'Raja Hantu tumbang!' : `Stage ${i + 1} selesai${level === 'normal' ? '' : ` di ${LEVELS[level].name}`}!`) : 'Rumah kemasukan hantu';
+    $('endText').textContent = won ? `${g.killed} hantu diusir, ${lost ? `${lost} tanaman hancur` : 'semua tanaman selamat'}.${n.king ? ' Kampung kembali tenang, dan Malam Tanpa Akhir terbuka di peta.' : ''}${level === 'santai' ? ' Santai hanya memberi bintang pertama.' : ''}` : `Kamu mengusir ${g.killed} dari ${g.total} hantu. Coba susun pertahanan yang lain.`;
   }
   endClassic(won, g) {
     $('endTitle').textContent = won ? 'Subuh telah tiba' : 'Rumah kemasukan hantu';

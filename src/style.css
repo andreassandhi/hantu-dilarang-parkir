@@ -225,12 +225,20 @@ h2 { font-size: 34px; line-height: 1.1; }
 #path b { display: grid; place-items: center; width: 58px; height: 58px; margin-bottom: 6px; font: 400 26px 'Kavoon', serif; color: var(--paper); background: var(--red); border: 4px solid var(--paper); border-radius: 50%; box-shadow: 0 0 0 3px var(--red); }
 #path span { font-size: 15px; font-weight: 800; }
 #path i { font-style: normal; font-size: 15px; color: #8a4d00; }
-#path .locked b, #path .soon b { background: #7d745f; box-shadow: 0 0 0 3px #7d745f; }
-#path .locked i, #path .soon i { color: #5d5645; } #path .locked span, #path .soon span { color: #5d5645; }
+#path .locked b { background: #7d745f; box-shadow: 0 0 0 3px #7d745f; }
+#path .locked i, #path .locked span { color: #5d5645; }
 #path button[aria-pressed="true"] b { background: var(--ink); box-shadow: 0 0 0 3px var(--gold); }
 .label .goals { justify-content: center; justify-items: start; width: max-content; max-width: 100%; margin: 0 auto; text-align: left; font-size: 17px; }
 .goals i { font-style: normal; margin-right: 8px; color: #8a4d00; }
 .goals .got { font-weight: 800; }
+#path .angker b { background: #3d2168; box-shadow: 0 0 0 3px #3d2168; } /* sudah menang di Angker */
+#levels { display: flex; justify-content: center; gap: 6px; margin-top: 14px; }
+#levels button { min-width: 92px; padding: 8px 14px; font: inherit; font-weight: 800; color: var(--ink); background: none; border: 2px solid var(--ink); border-radius: 6px; cursor: pointer; }
+#levels button[aria-pressed="true"] { color: var(--paper); background: var(--ink); }
+#levels button:disabled { color: #5d5645; border-color: #7d745f; cursor: default; }
+#levelInfo { min-height: 1.4em; font-size: 15px; }
+#endless { width: min(320px, 100%); margin: 14px auto 0; background: #3d2168; }
+#endless:hover { background: #502d86; } #endless:disabled { background: #7d745f; cursor: default; }
 #boss { width: 100%; margin-top: 8px; text-align: right; }
 #boss > div { height: 10px; border: 2px solid var(--gold); border-radius: 4px; background: #0b1424b0; }
 #bossFill { height: 100%; background: #d2381f; }

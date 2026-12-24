@@ -177,6 +177,7 @@ const MATS = {
   auraGreen: () => new THREE.SpriteMaterial({ map: dotTexture(), color: 0x2fae62, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }),
   auraViolet: () => new THREE.SpriteMaterial({ map: dotTexture(), color: 0x9a2a8c, transparent: true, opacity: 0.28, depthWrite: false, blending: THREE.AdditiveBlending }),
   sealGlass: () => { const m = glow(0x58e8a4, 0.32); m.transparent = true; m.opacity = 0.2; m.depthWrite = false; m.side = THREE.DoubleSide; return m; },
+  kingShield: () => Object.assign(glow(0xb070ff, 0.5), { transparent: true, opacity: 0.26, depthWrite: false }),
   sealBar: () => glow(0xe8b64a, 1.3, 0x4a3512),
   sealRune: () => glow(0x62ffb0, 2.6, 0x08301c),
   sealCrack: () => glow(0xc48bff, 4, 0x1a0830),
@@ -587,6 +588,29 @@ export function createGrave(i = 0) {
 }
 
 // ---------- Segel Raja Hantu ----------
+function buildKing(parent, p) {
+  // Raja Hantu: Genderuwo Agung berjubah bayangan, bertanduk dan bermahkota
+  const king = pivot(parent, p);
+  mesh(bake('kingRobe', () => [at(reshape(lathe([[0.1, 1.42], [0.36, 1.3], [0.33, 0.95], [0.36, 0.5], [0.5, 0.02]], 40), (v) => {
+    const a = Math.atan2(v.z, v.x), k = 1 + Math.max(0, 1 - v.y) * 0.13 * sin(a * 8);
+    v.x *= k; v.z *= k * 0.85;
+    if (v.y < 0.2) v.y += 0.1 * sin(a * 13);
+  }))]), 'shadowRobe', king);
+  mesh(bake('kingBody', () => [
+    at(sph(1, 18, 12), [0, 1.24, 0], [0, 0, 0], [0.44, 0.25, 0.29]), at(sph(0.24, 18, 14), [0, 1.62, 0.04], [0, 0, 0], [1, 1.08, 1]),
+    ...[-1, 1].map((k) => at(tube([[k * 0.15, 1.78, 0], [k * 0.36, 1.92, 0], [k * 0.42, 2.18, 0.06]], 0.05, 10))),
+  ]), 'shadowKing', king);
+  mesh(bake('kingCrown', () => [at(tor(0.2, 0.03, 24), [0, 1.83, 0.02], [PI / 2, 0, 0]), ...[0, 1, 2, 3, 4, 5, 6].map((i) => { const a = (i / 7) * PI * 2 + PI / 2; return at(cone(0.045, i ? 0.17 : 0.28, 5), [cos(a) * 0.2, i ? 1.92 : 1.98, 0.02 + sin(a) * 0.2]); })]), 'gold', king);
+  const eyes = mesh(bake('kingEyes', () => [-0.09, 0.09].map((x) => at(sph(0.05, 10, 8), [x, 1.64, 0.25], [0, 0, x > 0 ? 0.4 : -0.4], [1.35, 0.75, 0.6]))), 'eyeRed', king, { shadow: false });
+  const arm = (s) => {
+    const j = pivot(king, [s * 0.4, 1.28, 0.03]);
+    mesh(bake('kingArm', () => [at(sph(1, 12, 10), [0, -0.24, 0], [0, 0, 0], [0.11, 0.3, 0.12]), at(sph(1, 12, 10), [0, -0.6, 0.05], [0, 0, 0], [0.09, 0.24, 0.1]), ...[-1, 0, 1].map((k) => at(cone(0.022, 0.18, 5), [k * 0.05, -0.88, 0.07], [PI, 0, 0]))]), 'shadowKing', j);
+    j.rotation.z = s * 0.25;
+    return j;
+  };
+  const armL = arm(-1), armR = arm(1);
+  return { king, eyes, armL, armR };
+}
 // Prisma cahaya di atas umpak batu. parts.cage disembunyikan saat segel pecah,
 // sedangkan parts.king tetap ada untuk adegan bangkit.
 export function createGhostKingSealModel() {
@@ -619,27 +643,8 @@ export function createGhostKingSealModel() {
   };
   const crackA = crack('sealCrackA', [[0.4, 1.1], [1.9, 0.9]]), crackB = crack('sealCrackB', [[1.1, 1.3], [0, 1.6], [2.6, 1.2]]);
 
-  // Raja Hantu: Genderuwo Agung berjubah bayangan, bertanduk dan bermahkota
-  const king = pivot(g, [0, 0.62, 0]);
-  mesh(bake('kingRobe', () => [at(reshape(lathe([[0.1, 1.42], [0.36, 1.3], [0.33, 0.95], [0.36, 0.5], [0.5, 0.02]], 40), (v) => {
-    const a = Math.atan2(v.z, v.x), k = 1 + Math.max(0, 1 - v.y) * 0.13 * sin(a * 8);
-    v.x *= k; v.z *= k * 0.85;
-    if (v.y < 0.2) v.y += 0.1 * sin(a * 13);
-  }))]), 'shadowRobe', king);
-  mesh(bake('kingBody', () => [
-    at(sph(1, 18, 12), [0, 1.24, 0], [0, 0, 0], [0.44, 0.25, 0.29]), at(sph(0.24, 18, 14), [0, 1.62, 0.04], [0, 0, 0], [1, 1.08, 1]),
-    ...[-1, 1].map((k) => at(tube([[k * 0.15, 1.78, 0], [k * 0.36, 1.92, 0], [k * 0.42, 2.18, 0.06]], 0.05, 10))),
-  ]), 'shadowKing', king);
-  mesh(bake('kingCrown', () => [at(tor(0.2, 0.03, 24), [0, 1.83, 0.02], [PI / 2, 0, 0]), ...[0, 1, 2, 3, 4, 5, 6].map((i) => { const a = (i / 7) * PI * 2 + PI / 2; return at(cone(0.045, i ? 0.17 : 0.28, 5), [cos(a) * 0.2, i ? 1.92 : 1.98, 0.02 + sin(a) * 0.2]); })]), 'gold', king);
-  const eyes = mesh(bake('kingEyes', () => [-0.09, 0.09].map((x) => at(sph(0.05, 10, 8), [x, 1.64, 0.25], [0, 0, x > 0 ? 0.4 : -0.4], [1.35, 0.75, 0.6]))), 'eyeRed', king, { shadow: false });
-  const arm = (s) => {
-    const j = pivot(king, [s * 0.4, 1.28, 0.03]);
-    mesh(bake('kingArm', () => [at(sph(1, 12, 10), [0, -0.24, 0], [0, 0, 0], [0.11, 0.3, 0.12]), at(sph(1, 12, 10), [0, -0.6, 0.05], [0, 0, 0], [0.09, 0.24, 0.1]), ...[-1, 0, 1].map((k) => at(cone(0.022, 0.18, 5), [k * 0.05, -0.88, 0.07], [PI, 0, 0]))]), 'shadowKing', j);
-    j.rotation.z = s * 0.25;
-    return j;
-  };
-  const armL = arm(-1), armR = arm(1);
-  king.rotation.y = 0.75; king.scale.setScalar(1);
+  const { king, eyes, armL, armR } = buildKing(g, [0, 0.62, 0]);
+  king.rotation.y = 0.75;
   return finalize(g, { cage, glass, rune, runeA, runeB, crackA, crackB, king, eyes, armL, armR });
 }
 
@@ -1212,8 +1217,16 @@ function makeHantuRaya() {
   return finalize(g, { body, torso, head, eyes, armL: arms[0], armR: arms[1], legL, legR });
 }
 
+// Raja Hantu yang sudah lepas (boss Stage 10), dengan perisai fase 3.
+function makeRaja() {
+  const { g, body } = root(), parts = buildKing(body, [0, 0, 0]);
+  parts.shield = mesh(bake('kingShield', () => [at(new THREE.IcosahedronGeometry(1.15, 2), [0, 1.1, 0])]), 'kingShield', body, { shadow: false });
+  parts.shield.visible = false;
+  return finalize(g, { body, ...parts });
+}
+
 const UNIT_FACTORY = { melati: makeMelati, bambu: makeBambu, bawang: makeBawang, kendi: makeKendi, petasan: makePetasan };
-const GHOST_FACTORY = { pocong: makePocong, tuyul: makeTuyul, kuntilanak: makeKuntilanak, genderuwo: makeGenderuwo, banaspati: createBanaspatiModel, lampor: createLamporModel, kolorijo: createKolorIjoModel, palasik: createPalasikModel, krasue: makeKrasue, penanggal: makePenanggal, manananggal: makeManananggal, maenak: makeMaeNak, phipop: makePhiPop, aswang: makeAswang, mada: makeMaDa, hanturaya: makeHantuRaya };
+const GHOST_FACTORY = { pocong: makePocong, tuyul: makeTuyul, kuntilanak: makeKuntilanak, genderuwo: makeGenderuwo, banaspati: createBanaspatiModel, lampor: createLamporModel, kolorijo: createKolorIjoModel, palasik: createPalasikModel, krasue: makeKrasue, penanggal: makePenanggal, manananggal: makeManananggal, maenak: makeMaeNak, phipop: makePhiPop, aswang: makeAswang, mada: makeMaDa, hanturaya: makeHantuRaya, raja: makeRaja };
 export const createUnit = (type) => UNIT_FACTORY[type]();
 export const createGhost = (type) => GHOST_FACTORY[type]();
 

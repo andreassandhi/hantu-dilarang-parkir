@@ -57,8 +57,17 @@ Stage terbuka satu per satu. Tiap stage membawa hal baru dan tiga bintang: menan
 | 7. Musim Hujan | Panas Banaspati tinggal 35%, bola energi langit lebih jarang |
 | 8. Kuburan Keramat | Sepuluh petak bernisan tidak bisa ditanami, ditambah kabut |
 | 9. Pasukan Gabungan | Serbuan berpasangan yang memusat di dua jalur, mini boss Hantu Raya Lv.3 |
+| 10. Malam Raja Hantu | Boss tiga fase |
 
-Stage 10 tampil di peta sebagai "Segera hadir". Isi stage diatur di `NIGHTS` dalam `src/config.js`. **Main Cepat** adalah malam empat wave yang lama.
+Isi stage diatur di `NIGHTS` dalam `src/config.js`. **Main Cepat** adalah malam empat wave yang lama.
+
+**Raja Hantu** (`src/kingFight.js`, angka di `KING`):
+
+1. Terkurung. Segelnya retak setiap wave.
+2. Bangkit. Ia berpindah jalur, memanggil pengawal, dan memukul area 3x3 yang lebih dulu ditandai merah.
+3. Murka saat HP tinggal 30%. Hantu Lv.1 di dekatnya dipaksa menjadi Lv.2, dan perisainya menahan 85% kerusakan. Ikat ia dengan garis Biksu; Api Doa Ustad yang mengenainya saat terikat membuka perisai selama 3,5 detik.
+
+**Tingkat kesulitan** (`LEVELS`): Santai hanya memberi bintang pertama, dan Angker terbuka per stage setelah menang di Normal. **Malam Tanpa Akhir** terbuka setelah Stage 10 dimenangkan; wave dibuat otomatis (`endlessWave`) dan rekornya disimpan di perangkat.
 
 ## Hantu internasional
 
@@ -152,7 +161,8 @@ src/effects.js        partikel, kilatan, guncangan layar
 src/offenseMode.js    Mode Penyerang: AI pertahanan, segel, kiriman pemain
 src/duelMode.js       online: aturan di host, cermin halus di layar tamu
 src/lobby.js          room, peran, kesiapan, jeda bersama, putus sambung
-src/progress.js       bintang dan stage kampanye yang terbuka
+src/progress.js       bintang, stage yang terbuka, dan rekor Malam Tanpa Akhir
+src/kingFight.js      boss Stage 10
 src/stats.js          hitungan main global (Abacus) dan cadangan localStorage
 src/network.js        pembungkus PeerJS, satu host dengan satu atau dua tamu
 src/audio.js          synthesizer Web Audio

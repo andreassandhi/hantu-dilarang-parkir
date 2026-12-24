@@ -155,6 +155,12 @@ export class Effects {
     w.position.set(p.x, 0.09, p.z); w.material.color.setRGB(...a);
     w.userData.age = 0; w.userData.size = 1.5 + 0.8 * k; w.visible = true;
   }
+  // pukulan Raja Hantu: cincin ungu dan tanah terlempar di area 3x3
+  slam(p) {
+    this.merge(p, 'ID', 3);
+    this.burst(this.smoke, 26, p, [0.17, 0.13, 0.11], { size: 0.9, grow: 1.4, speed: 4.5, up: 1.4, drag: 2, spread: 1.2, alpha: 0.45, life: 1 });
+    this.shake = 0.7;
+  }
   halo(p, r) {
     for (let i = 0; i < 48; i++) {
       const a = (i / 48) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);

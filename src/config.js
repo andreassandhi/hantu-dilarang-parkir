@@ -48,6 +48,8 @@ export const GHOSTS = {
   aswang: { ...foreign('PH'), name: 'Aswang', hp: 260, speed: 0.62, dps: 35, height: 1.4, info: 'Siluman berkaki empat, sangat cepat' },
   mada: { ...foreign('VN'), name: 'Ma Da', hp: 220, speed: 0.32, dps: 32, height: 2.1, info: 'Arwah air yang basah kuyup' },
   hanturaya: { ...foreign('MY'), name: 'Hantu Raya', hp: 550, speed: 0.14, dps: 100, height: 3.1, scale: 1.18, info: 'Boss raksasa bertanduk' },
+  // digerakkan oleh kingFight.js, angka lainnya di KING
+  raja: { ...local, name: 'Raja Hantu', hp: 6600, speed: 0.1, dps: 0, height: 2.1, scale: 1.55, steady: true, info: 'Boss Stage 10. Pukulannya merusak area 3x3' },
 };
 
 // ---------- Evolusi hantu ----------
@@ -64,10 +66,11 @@ export const TIERS = [
 ];
 // Angka GHOSTS yang sudah dikalikan tingkatnya; dibuat sekali per jenis dan tingkat.
 const evolved = new Map();
-export function ghostDef(type, tier = 1) {
-  const base = GHOSTS[type], t = TIERS[tier - 1], key = type + tier;
-  if (tier === 1) return base;
-  if (!evolved.has(key)) evolved.set(key, { ...base, hp: base.hp * t.hpMult, dps: base.dps * t.dmgMult, burn: (base.burn || 0) * t.dmgMult, speed: base.speed * t.speedMult, scale: (base.scale || 1) * t.scale, steady: t.steady });
+// mult = pengali HP dari tingkat kesulitan.
+export function ghostDef(type, tier = 1, mult = 1) {
+  const base = GHOSTS[type], t = TIERS[tier - 1], key = `${type}${tier}x${mult}`;
+  if (tier === 1 && mult === 1) return base;
+  if (!evolved.has(key)) evolved.set(key, { ...base, hp: Math.round(base.hp * t.hpMult * mult), dps: base.dps * t.dmgMult, burn: (base.burn || 0) * t.dmgMult, speed: base.speed * t.speedMult, scale: (base.scale || 1) * t.scale, steady: t.steady || !!base.steady });
   return evolved.get(key);
 }
 
@@ -169,10 +172,11 @@ export const AURA = { cooldown: 12, slow: 3, width: TILE * 1.3 };
 // rain = hujan, burn = pengali panas Banaspati, sky = jeda bola energi langit, graves = petak bernisan
 // [baris, kolom] yang tidak bisa ditanami, assault = hantu datang berpasangan di dua jalur, pindah jalur
 // setelah sekian pasang (0 = satu per satu di jalur acak).
-// 'genderuwo:3' di boss atau late berarti hantu itu datang sudah berevolusi ke Lv.3.
+// 'genderuwo:3' berarti hantu itu datang sudah berevolusi; yang Lv.3 diumumkan sebagai mini boss.
+// king = Raja Hantu bangkit setelah wave terakhir.
 // goals = syarat bintang kedua dan ketiga; bintang pertama selalu untuk menang.
 const EVERY_ROW = [0, 1, 2, 3, 4];
-export const QUICK = { name: 'Main Cepat', units: UNIT_ORDER, rows: EVERY_ROW, energy: START_ENERGY, prep: PREP_TIME, sky: SKY_ORB_INTERVAL, ustad: USTAD.wave, biksu: BIKSU.wave, merge: MERGE.fromWave, fog: false, rain: false, burn: 1, graves: [], assault: 0, waves: WAVES };
+export const QUICK = { name: 'Main Cepat', units: UNIT_ORDER, rows: EVERY_ROW, energy: START_ENERGY, prep: PREP_TIME, sky: SKY_ORB_INTERVAL, ustad: USTAD.wave, biksu: BIKSU.wave, merge: MERGE.fromWave, fog: false, rain: false, burn: 1, graves: [], assault: 0, king: false, endless: false, waves: WAVES };
 const night = (o) => ({ ...QUICK, ustad: 0, biksu: 0, merge: 0, ...o });
 const LOST = (n) => ({ kind: 'lost', max: n, text: n ? `Paling banyak ${n} tanaman hancur` : 'Tidak ada tanaman yang hancur' });
 const NO_BANG = { kind: 'petasan', max: 0, text: 'Menang tanpa Petasan Banting' };
@@ -261,7 +265,48 @@ export const NIGHTS = [
       { title: 'Semua Turun', gap: 1.7, list: { pocong: 6, kuntilanak: 6, tuyul: 5, banaspati: 4, aswang: 5, phipop: 5, penanggal: 4, maenak: 2 }, boss: ['genderuwo', 'hanturaya:3'], late: ['aswang', 'kolorijo'] },
     ],
   }),
+  night({
+    name: 'Malam Raja Hantu', fresh: 'Raja Hantu', intro: 'Segelnya retak setiap wave. Bersiaplah sebelum ia bangkit',
+    ustad: 1, biksu: 2, merge: 2, king: true, prep: 22, energy: 200, goals: [LOST(25), NO_BANG],
+    waves: [
+      { title: 'Segel Bergetar', gap: 5.5, list: { pocong: 6, kuntilanak: 2 }, boss: [], late: [] },
+      { title: 'Retakan Pertama', gap: 2.5, list: { pocong: 4, kuntilanak: 4, tuyul: 3, krasue: 3, penanggal: 2 }, boss: [], late: [] },
+      { title: 'Segel Hampir Pecah', gap: 1.8, list: { pocong: 5, kuntilanak: 5, kolorijo: 4, lampor: 3, phipop: 4, mada: 4, aswang: 2 }, boss: ['genderuwo'], late: [] },
+    ],
+  }),
 ];
-// Tampil di peta sebagai stage yang belum bisa dimainkan.
-export const NIGHTS_SOON = ['Malam Raja Hantu'];
+// Raja Hantu. speed petak per detik, fury = porsi HP saat fase 3 mulai, shield = porsi luka yang
+// masih masuk saat perisai tertutup, open = detik perisai terbuka, aura = jarak ia memaksa evolusi,
+// shift/call = jeda pindah jalur dan memanggil pengawal, windup = peringatan sebelum pukulan 3x3.
+export const KING = { x: 10, speed: 0.14, fury: 0.3, shield: 0.15, open: 3.5, aura: 7, shift: 9, call: 8, reach: 2.5, windup: 1.5, rest: 3.2, damage: 170, guards: ['pocong', 'kuntilanak', 'tuyul', 'krasue', 'phipop', 'kolorijo'] };
+
+// ---------- Tingkat kesulitan kampanye ----------
+// energy = tambahan modal, gap = pengali jeda antar hantu, cap = evolusi tertinggi, hp = pengali HP hantu.
+export const LEVELS = {
+  santai: { name: 'Santai', energy: 150, gap: 1.6, cap: 2, hp: 0.75, info: 'Modal lebih besar dan hantu lebih jarang. Hanya memberi bintang pertama.' },
+  normal: { name: 'Normal', energy: 0, gap: 1, cap: 3, hp: 1, info: '' },
+  angker: { name: 'Angker', energy: -25, gap: 0.82, cap: 3, hp: 1.12, info: 'Modal lebih kecil, hantu lebih rapat dan sedikit lebih kuat.' },
+};
+
+// ---------- Malam Tanpa Akhir ----------
+// Tiap wave dibelanjakan dari anggaran yang terus naik. [harga, wave pertama hantu itu muncul]
+const PRICES = {
+  pocong: [1, 0], tuyul: [1, 0], kuntilanak: [1.5, 1], palasik: [1.5, 2], banaspati: [1.6, 2], krasue: [1.3, 3], penanggal: [1.3, 3], phipop: [1.6, 4],
+  lampor: [2.2, 4], kolorijo: [2.2, 4], mada: [1.8, 5], maenak: [2.3, 6], manananggal: [2.2, 6], aswang: [2.5, 7], genderuwo: [3, 3], hanturaya: [4, 8],
+};
+const TITLES = ['Malam Makin Larut', 'Angin Berhenti', 'Anjing Melolong', 'Bau Kembang', 'Lampu Berkedip', 'Langkah di Atap', 'Kentongan Bertalu', 'Bulan Tertutup'];
+export const ENDLESS = night({ name: 'Malam Tanpa Akhir', intro: 'Tidak ada subuh malam ini. Bertahanlah selama mungkin', ustad: 2, biksu: 4, merge: 3, endless: true, waves: [], goals: [] });
+export function endlessWave(n) {
+  let budget = (5 + n * 3.4) * 1.07 ** n;
+  const list = {}, open = Object.keys(PRICES).filter((t) => PRICES[t][1] <= n);
+  // setelah wave 8, hantu ke-17 dan seterusnya datang sebagai Lv.2 agar layar tidak penuh
+  for (let count = 0; budget > 0; count++) {
+    const t = open[Math.floor(Math.random() * open.length)], big = count >= 16 && n > 7;
+    const key = big ? `${t}:2` : t;
+    list[key] = (list[key] || 0) + 1;
+    budget -= PRICES[t][0] * (big ? 2.4 : 1);
+  }
+  return { title: TITLES[n % TITLES.length], gap: Math.max(0.75, 6.5 * 0.84 ** n), list, boss: n % 5 === 4 ? [n % 10 === 4 ? 'genderuwo:3' : 'hanturaya:3'] : [], late: [] };
+}
+export const endlessHp = (n) => 1 + Math.max(0, n - 9) * 0.05;
 export const FOG_X = 2.6; // hantu di kanan garis ini masih tersembunyi di dalam kabut
