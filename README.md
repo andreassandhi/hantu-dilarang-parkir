@@ -53,8 +53,12 @@ Stage terbuka satu per satu. Tiap stage membawa hal baru dan tiga bintang: menan
 | 3. Selepas Isya | Kendi Tanah dan Ustad |
 | 4. Malam Berkabut | Petasan, hantu tersembunyi di balik kabut |
 | 5. Jumat Kliwon | Evolusi hantu, mini boss Genderuwo Lv.3 |
+| 6. Tamu dari Seberang | Hantu Asia Tenggara kebal doa Ustad, Biksu datang di wave kedua |
+| 7. Musim Hujan | Panas Banaspati tinggal 35%, bola energi langit lebih jarang |
+| 8. Kuburan Keramat | Sepuluh petak bernisan tidak bisa ditanami, ditambah kabut |
+| 9. Pasukan Gabungan | Serbuan berpasangan yang memusat di dua jalur, mini boss Hantu Raya Lv.3 |
 
-Stage 6 sampai 10 tampil di peta sebagai "Segera hadir". Isi stage diatur di `NIGHTS` dalam `src/config.js`. **Main Cepat** adalah malam empat wave yang lama.
+Stage 10 tampil di peta sebagai "Segera hadir". Isi stage diatur di `NIGHTS` dalam `src/config.js`. **Main Cepat** adalah malam empat wave yang lama.
 
 ## Hantu internasional
 

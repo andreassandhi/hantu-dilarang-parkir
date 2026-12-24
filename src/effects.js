@@ -111,6 +111,8 @@ export class Effects {
   // uap air tipis dan jejak gelap yang menyertai hantu tertentu
   mist(p) { this.burst(this.smoke, 1, p, [0.34, 0.48, 0.58], { size: 0.55, grow: 0.7, speed: 0.25, up: 0.35, spread: 0.4, alpha: 0.2, life: 1.5 }); }
   drip(p) { this.burst(this.fire, 1, p, [0.1, 0.24, 0.34], { size: 0.1, speed: 0.15, up: 0, gravity: 6, spread: 0.3, life: 0.6 }); }
+  drop(p) { this.burst(this.fire, 2, p, [0.16, 0.24, 0.32], { size: 0.07, speed: 0.7, up: 1.1, gravity: 7, spread: 0.03, life: 0.3 }); }
+  steam(p) { this.burst(this.smoke, 1, p, [0.42, 0.46, 0.5], { size: 0.4, grow: 0.9, speed: 0.3, up: 1, spread: 0.25, alpha: 0.2, life: 1.1 }); }
   ember(p) { this.burst(this.fire, 1, p, [1.3, 0.5, 0.1], { size: 0.13, speed: 0.5, up: 1.1, spread: 0.3, drag: 0.6, life: 0.7 }); }
   violet(p) { this.burst(this.smoke, 1, p, [0.12, 0.03, 0.14], { size: 0.7, grow: 0.7, speed: 0.4, up: 0.12, spread: 0.35, alpha: 0.4, life: 1.2 }); }
   fog(p) { this.burst(this.smoke, 26, p, [0.2, 0.3, 0.24], { size: 1.6, grow: 0.9, speed: 1.3, up: 0.1, spread: 1.1, drag: 1.1, alpha: 0.24, life: 3.6 }); }

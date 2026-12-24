@@ -557,6 +557,35 @@ export function createFogBank(left, right, depth) {
   return g;
 }
 
+// Hujan: satu gambar garis, jatuhnya dihitung di shader.
+export function createRain(count = 620) {
+  const pos = [], end = [], rnd = seeded(77);
+  for (let i = 0; i < count; i++) {
+    const p = [rnd() * 34 - 17, rnd() * 14, rnd() * 24 - 12];
+    pos.push(...p, ...p); end.push(0, 1);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('end', new THREE.Float32BufferAttribute(end, 1));
+  const m = new THREE.LineSegments(geo, new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 } }, transparent: true, depthWrite: false,
+    vertexShader: 'attribute float end; uniform float uTime; varying float vA; void main() { vec3 p = position; p.y = mod(p.y - uTime * 17.0, 14.0) + end * 0.75; p.x += p.y * 0.12; vA = end; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }',
+    fragmentShader: 'varying float vA; void main() { gl_FragColor = vec4(0.5, 0.64, 0.82, 0.12 + 0.3 * (1.0 - vA)); }',
+  }));
+  m.frustumCulled = false;
+  m.userData.fall = (t) => { m.material.uniforms.uTime.value = t; };
+  return m;
+}
+
+const graveGeo = () => bake('nisan', () => [at(box(0.7, 0.85, 0.2), [0, 0.42, 0]), at(cyl(0.35, 0.35, 0.2, 18), [0, 0.85, 0], [PI / 2, 0, 0]), at(box(0.95, 0.16, 0.45), [0, 0.06, 0])]);
+// Nisan di petak halaman: gundukan tanah membuat petaknya terbaca tidak bisa ditanami.
+export function createGrave(i = 0) {
+  const g = new THREE.Group();
+  mesh(bake('gundukan', () => [at(sph(1, 20, 10), [0, 0, 0.12], [0, 0, 0], [0.82, 0.2, 0.74])]), 'soil', g);
+  mesh(graveGeo(), 'stone', g, { p: [0, 0.08, -0.38], r: [-0.08, sin(i * 2.3) * 0.18, sin(i * 1.7) * 0.1] });
+  return g;
+}
+
 // ---------- Segel Raja Hantu ----------
 // Prisma cahaya di atas umpak batu. parts.cage disembunyikan saat segel pecah,
 // sedangkan parts.king tetap ada untuk adegan bangkit.
@@ -1378,7 +1407,7 @@ export function createEnvironment() {
 
   // nisan tua di sisi kedatangan hantu
   const graves = [[12.6, -4.2], [14.2, -1.6], [12.9, 1.2], [14.8, 3.6], [16.6, -3.6], [16.9, 1]].map(([x, z]) => matrix([x, -0.12, z], [(rnd() - 0.5) * 0.25, -0.9 + rnd() * 0.5, (rnd() - 0.5) * 0.3]));
-  instanced(bake('nisan', () => [at(box(0.7, 0.85, 0.2), [0, 0.42, 0]), at(cyl(0.35, 0.35, 0.2, 18), [0, 0.85, 0], [PI / 2, 0, 0]), at(box(0.95, 0.16, 0.45), [0, 0.06, 0])]), 'stone', graves, group);
+  instanced(graveGeo(), 'stone', graves, group);
 
   makeFence(group);
   const lanterns = makeHouse(group), sway = makeTrees(group), flies = makeFireflies(group);

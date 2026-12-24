@@ -166,13 +166,17 @@ export const AURA = { cooldown: 12, slow: 3, width: TILE * 1.3 };
 // ---------- Kampanye Jaga Malam ----------
 // units = kartu yang tersedia, rows = jalur yang dilewati hantu, ustad/biksu = wave kedatangan
 // (0 = tidak datang), merge = wave pertama evolusi berlaku, fog = kabut menutup sisi kanan.
+// rain = hujan, burn = pengali panas Banaspati, sky = jeda bola energi langit, graves = petak bernisan
+// [baris, kolom] yang tidak bisa ditanami, assault = hantu datang berpasangan di dua jalur, pindah jalur
+// setelah sekian pasang (0 = satu per satu di jalur acak).
 // 'genderuwo:3' di boss atau late berarti hantu itu datang sudah berevolusi ke Lv.3.
 // goals = syarat bintang kedua dan ketiga; bintang pertama selalu untuk menang.
 const EVERY_ROW = [0, 1, 2, 3, 4];
-export const QUICK = { name: 'Main Cepat', units: UNIT_ORDER, rows: EVERY_ROW, energy: START_ENERGY, prep: PREP_TIME, sky: SKY_ORB_INTERVAL, ustad: USTAD.wave, biksu: BIKSU.wave, merge: MERGE.fromWave, fog: false, waves: WAVES };
+export const QUICK = { name: 'Main Cepat', units: UNIT_ORDER, rows: EVERY_ROW, energy: START_ENERGY, prep: PREP_TIME, sky: SKY_ORB_INTERVAL, ustad: USTAD.wave, biksu: BIKSU.wave, merge: MERGE.fromWave, fog: false, rain: false, burn: 1, graves: [], assault: 0, waves: WAVES };
 const night = (o) => ({ ...QUICK, ustad: 0, biksu: 0, merge: 0, ...o });
 const LOST = (n) => ({ kind: 'lost', max: n, text: n ? `Paling banyak ${n} tanaman hancur` : 'Tidak ada tanaman yang hancur' });
 const NO_BANG = { kind: 'petasan', max: 0, text: 'Menang tanpa Petasan Banting' };
+const FEW_MELATI = (n) => ({ kind: 'melati', max: n, text: `Menanam paling banyak ${n} Bunga Melati` });
 export const NIGHTS = [
   night({
     name: 'Ronda Pertama', fresh: 'Bunga Melati dan Bambu Runcing', intro: 'Tanam Bunga Melati dulu, lalu Bambu Runcing di jalur Pocong',
@@ -219,7 +223,45 @@ export const NIGHTS = [
       { title: 'Raksasa Kliwon', gap: 1.9, list: { pocong: 6, tuyul: 5, kuntilanak: 5, banaspati: 4, kolorijo: 3 }, boss: ['genderuwo:3'], late: ['kuntilanak', 'kuntilanak', 'kolorijo', 'kolorijo'] },
     ],
   }),
+  night({
+    name: 'Tamu dari Seberang', fresh: 'Hantu Asia Tenggara dan Biksu', intro: 'Doa Ustad tidak mempan pada tamu ini. Tunggu Biksu di wave kedua',
+    ustad: 1, biksu: 2, goals: [LOST(2), LOST(0)],
+    waves: [
+      { title: 'Beda Bahasa', gap: 6, list: { pocong: 4, krasue: 2 }, boss: [], late: [] },
+      { title: 'Biksu Turun Tangan', gap: 3.4, list: { pocong: 4, tuyul: 3, krasue: 3, penanggal: 3 }, boss: [], late: [] },
+      { title: 'Rombongan Seberang', gap: 2.4, list: { kuntilanak: 5, krasue: 3, penanggal: 4, phipop: 3, manananggal: 3 }, boss: ['maenak', 'maenak'], late: [] },
+    ],
+  }),
+  night({
+    name: 'Musim Hujan', fresh: 'Hujan', intro: 'Api Banaspati meredup, tetapi bola energi dari langit jarang turun',
+    ustad: 1, biksu: 2, merge: 3, rain: true, burn: 0.35, sky: 16, goals: [LOST(2), FEW_MELATI(5)],
+    waves: [
+      { title: 'Gerimis', gap: 6, list: { pocong: 5, banaspati: 2 }, boss: [], late: [] },
+      { title: 'Arwah Air', gap: 2.6, list: { pocong: 5, banaspati: 5, kuntilanak: 4, mada: 4 }, boss: [], late: [] },
+      { title: 'Hujan Deras', gap: 1.6, list: { pocong: 6, banaspati: 8, lampor: 4, mada: 8, krasue: 4 }, boss: ['genderuwo', 'genderuwo'], late: ['mada', 'mada'] },
+    ],
+  }),
+  night({
+    name: 'Kuburan Keramat', fresh: 'Nisan', intro: 'Petak bernisan tidak bisa ditanami, dan kabut kembali turun',
+    ustad: 1, biksu: 2, prep: 20, energy: 175, fog: true, goals: [LOST(2), LOST(0)],
+    graves: [[0, 1], [0, 4], [1, 2], [1, 6], [2, 0], [2, 4], [3, 3], [3, 6], [4, 1], [4, 5]],
+    waves: [
+      { title: 'Tanah Bergerak', gap: 5.2, list: { pocong: 6, kuntilanak: 1, palasik: 1 }, boss: [], late: [] },
+      { title: 'Penghuni Lama', gap: 1.9, list: { pocong: 7, kuntilanak: 6, palasik: 4, krasue: 4, lampor: 1 }, boss: [], late: [] },
+      { title: 'Pintu Makam Terbuka', gap: 1.3, list: { pocong: 8, kuntilanak: 7, kolorijo: 6, palasik: 4, mada: 5, lampor: 4 }, boss: ['genderuwo', 'maenak', 'genderuwo'], late: ['pocong', 'pocong', 'kolorijo'] },
+    ],
+  }),
+  night({
+    name: 'Pasukan Gabungan', fresh: 'Serbuan dua jalur bersamaan', intro: 'Hantu datang berpasangan di dua jalur sekaligus',
+    ustad: 2, biksu: 2, merge: 2, assault: 4, prep: 20, energy: 150, goals: [LOST(5), LOST(2)],
+    waves: [
+      { title: 'Dua Arah', gap: 7, list: { pocong: 7, kuntilanak: 3 }, boss: [], late: [] },
+      { title: 'Lintas Negara', gap: 3, list: { pocong: 6, kuntilanak: 6, penanggal: 4, phipop: 4, banaspati: 3 }, boss: [], late: [] },
+      { title: 'Barisan Berat', gap: 2.3, list: { pocong: 6, kolorijo: 5, lampor: 4, manananggal: 4, mada: 5, palasik: 2 }, boss: ['genderuwo', 'hanturaya'], late: [] },
+      { title: 'Semua Turun', gap: 1.7, list: { pocong: 6, kuntilanak: 6, tuyul: 5, banaspati: 4, aswang: 5, phipop: 5, penanggal: 4, maenak: 2 }, boss: ['genderuwo', 'hanturaya:3'], late: ['aswang', 'kolorijo'] },
+    ],
+  }),
 ];
 // Tampil di peta sebagai stage yang belum bisa dimainkan.
-export const NIGHTS_SOON = ['Tamu dari Seberang', 'Musim Hujan', 'Kuburan Keramat', 'Pasukan Gabungan', 'Malam Raja Hantu'];
+export const NIGHTS_SOON = ['Malam Raja Hantu'];
 export const FOG_X = 2.6; // hantu di kanan garis ini masih tersembunyi di dalam kabut

@@ -172,6 +172,21 @@ export class AudioEngine {
   }
 
   // ---------- Suasana malam ----------
+  // Hujan: desis berulang yang naik dan turun halus, berbunyi hanya di stage hujan.
+  rain(on) {
+    if (!this.ctx || (!on && !this.rainGain)) return;
+    if (!this.rainGain) {
+      const g = this.rainGain = this.ctx.createGain(); g.gain.value = 0; g.connect(this.master);
+      for (const [type, f, rate, level] of [['lowpass', 900, 0.7, 0.5], ['bandpass', 4200, 1, 0.3]]) {
+        const s = this.ctx.createBufferSource(), q = this.ctx.createBiquadFilter(), k = this.ctx.createGain();
+        s.buffer = this.noiseBuf; s.loop = true; s.playbackRate.value = rate;
+        q.type = type; q.frequency.value = f; q.Q.value = 0.5; k.gain.value = level;
+        s.connect(q).connect(k).connect(g); s.start();
+      }
+    }
+    this.rainGain.gain.setTargetAtTime(on ? 0.14 : 0, this.ctx.currentTime, 0.8);
+  }
+
   startAmbience() {
     const { ctx } = this;
     // gema panjang dari noise yang meluruh, memberi kesan halaman luas dan kosong
