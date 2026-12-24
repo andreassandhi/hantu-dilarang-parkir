@@ -79,6 +79,7 @@ class PaintMaterial extends THREE.MeshStandardMaterial {
 }
 const painted = (lift, o = {}, rim = 0) => Object.assign(new PaintMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide, ...o }), { userData: { lift, rim } });
 
+const mist = (color) => Object.assign(glow(color, 0.55, 0x303038), { transparent: true, opacity: 0.55, depthWrite: false });
 const MATS = {
   grassA: () => std('grassA', { bumpScale: 3 }),
   grassB: () => std('grassB', { bumpScale: 3 }),
@@ -166,33 +167,18 @@ const MATS = {
   eyeYellow: () => glow(0xffe04a, 1.5, 0x1a1400),
   robeDark: () => std('cloth', { side: THREE.DoubleSide, bumpScale: 4, color: 0x55405c }),
   clothMinang: () => std('linen', { side: THREE.DoubleSide, bumpScale: 3, color: 0x8c2436 }),
-  // ---------- Warna datar hantu chibi (emissive tipis agar terbaca di malam hari) ----------
-  skinPeach: () => soft(0xf2c3a2), skinGhost: () => soft(0xcfd3da), skinDirty: () => soft(0xcfa88c), skinOgre: () => soft(0x8a6253),
-  skinDemon: () => soft(0x55556a, 0.16), skinWolf: () => soft(0x5a4f55, 0.12),
-  shroud: () => soft(0xece6d6, 0.07, { side: THREE.DoubleSide }), shroudShade: () => soft(0xc9bfa8, 0.07),
-  gown: () => soft(0xeef2f6, 0.1, { side: THREE.DoubleSide }), blouse: () => soft(0xe6d3ab, 0.08, { side: THREE.DoubleSide }),
-  linenCream: () => soft(0xd9c49c, 0.08), ragsTan: () => soft(0xa98c66, 0.08, { side: THREE.DoubleSide }),
-  sabai: () => soft(0xb33a2c, 0.12, { side: THREE.DoubleSide }), sarongRed: () => soft(0x9c4030, 0.1, { side: THREE.DoubleSide }),
-  sarongOlive: () => soft(0x5d5240, 0.1, { side: THREE.DoubleSide }), keranda: () => soft(0x2f9150, 0.16, { side: THREE.DoubleSide }),
-  batik: () => soft(0xc09050, 0.1), batikDark: () => soft(0x4a2c16), armour: () => soft(0x6a5242, 0.1, { metalness: 0.35, roughness: 0.5, side: THREE.DoubleSide }),
-  horn: () => soft(0x8a7a5c, 0.1), iron: () => soft(0x9a9aa4, 0.06, { metalness: 0.5, roughness: 0.4 }),
-  woodWarm: () => soft(0x8a5a34, 0.07), ropeTan: () => soft(0xd8b477), goldBright: () => soft(0xf0bb3c, 0.28, { metalness: 0.3, roughness: 0.4 }),
-  inkHair: () => soft(0x221c22, 0.05, { roughness: 0.55, side: THREE.DoubleSide }), hairTeal: () => soft(0x3f6f78, 0.14, { roughness: 0.4, side: THREE.DoubleSide }),
-  hairIjo: () => soft(0x2b6a34, 0.14, { side: THREE.DoubleSide }), furDusk: () => soft(0x3a3440, 0.14, { roughness: 0.95 }), furWolf: () => soft(0x49414c, 0.12, { roughness: 0.95 }),
-  irisGrey: () => soft(0x2c2830, 0.05, { roughness: 0.25 }), irisBrown: () => soft(0x4a2512, 0.15, { roughness: 0.25 }), irisTeal: () => soft(0x1f5868, 0.3, { roughness: 0.25 }),
-  mouthInk: () => soft(0x4a1418, 0.05), tongue: () => soft(0xd4646a), blush: () => soft(0xee8a86, 0.18), earPink: () => soft(0x9a5a62),
-  glint: () => soft(0xffffff, 0.9), eyeStare: () => soft(0xf2eee2, 0.5), voidInk: () => soft(0x241420, 0.05),
-  petalCream: () => soft(0xfdf0c4, 0.3), petalWhite: () => soft(0xffffff, 0.3),
-  organPink: () => soft(0xe8868c), organRed: () => soft(0xb3222e, 0.2), organGut: () => soft(0xd9737a), organLiver: () => soft(0x7a2e28),
-  eyeMoon: () => glow(0x6e684c, 2, 0xfff6d0), eyeEmber: () => glow(0x5c0c02, 6, 0xff3a22), eyeHoney: () => glow(0x6a3c02, 5, 0xffb21e),
-  banaSkin: () => glow(0xff4a06, 0.85, 0x6a2000), banaFlame: () => glow(0xff6a0a, 0.95, 0x501400), fireEye: () => glow(0xffe68a, 2.6, 0x403000), fireDeep: () => glow(0xc22a04, 1.5, 0x3a0800),
-  spiritGlow: () => glow(0xffd9c4, 1.5, 0x402020), blushGlow: () => glow(0xff8a7a, 1.1, 0x200808),
-  spirit: () => Object.assign(glow(0xe6c8d2, 0.55, 0x303038), { transparent: true, opacity: 0.55, depthWrite: false }),
-  auraCyan: () => aura(0x8fd8e8, 0.16), auraMint: () => aura(0x7dff7a, 0.2),
-  auraSmoke: () => new THREE.SpriteMaterial({ map: dotTexture(), color: 0x0a080c, transparent: true, opacity: 0.55, depthWrite: false }),
+  keranda: () => soft(0x2f9150, 0.16, { side: THREE.DoubleSide }),
+  eyeMoon: () => glow(0x6e684c, 2, 0xfff6d0),
+  eyeEmber: () => glow(0x5c0c02, 6, 0xff3a22),
+  eyeHoney: () => glow(0x6a3c02, 5, 0xffb21e),
+  banaFlame: () => glow(0xff6a0a, 0.95, 0x501400),
+  auraCyan: () => aura(0x8fd8e8, 0.16),
+  auraMint: () => aura(0x7dff7a, 0.2),
   paint: () => painted(0.1), paintEye: () => painted(0.12, { roughness: 0.3 }), paintLit: () => painted(0.6), paintDark: () => painted(0.12, { roughness: 0.65 }, 0x1d3a48),
   eyeLampor: () => glow(0x5dff5a, 1.5, 0x0a2a08), flameTeal: () => glow(0x2fd8e0, 1.3, 0x06343a),
   auraHaze: () => Object.assign(glow(0xb79ad8, 0.6, 0x2a2038), { transparent: true, opacity: 0.6, depthWrite: false }),
+  paintKrasue: () => painted(0.3, {}, 0x3adf4a), paintFire: () => painted(0.62, { roughness: 1 }),
+  mistCyan: () => mist(0x8fd8f0), mistViolet: () => mist(0xd08ae0), mistGrey: () => mist(0xc4c4cc),
   auraGreen: () => new THREE.SpriteMaterial({ map: dotTexture(), color: 0x2fae62, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }),
   auraViolet: () => new THREE.SpriteMaterial({ map: dotTexture(), color: 0x9a2a8c, transparent: true, opacity: 0.28, depthWrite: false, blending: THREE.AdditiveBlending }),
   sealGlass: () => { const m = glow(0x58e8a4, 0.32); m.transparent = true; m.opacity = 0.2; m.depthWrite = false; m.side = THREE.DoubleSide; return m; },
@@ -621,12 +607,6 @@ export function createGhostKingSealModel() {
 // dipakai animasi di game.js, jadi jangan diubah.
 const FACE_HOUSE = -PI / 2 + 0.85; // sedikit menoleh ke kamera
 
-function limb(parent, key, material, p, list) {
-  const j = pivot(parent, p);
-  mesh(bake(key, list), material, j);
-  return j;
-}
-
 function root() {
   const g = new THREE.Group(), body = pivot(g);
   body.rotation.y = FACE_HOUSE;
@@ -657,61 +637,6 @@ function lock(pts, r0, r1 = 0.004, segs = 14, flat = 1) {
   return at(geo);
 }
 
-// Kepala chibi. Semua ukuran relatif terhadap jari-jari R.
-function chibiHead(parent, key, { p, R = 0.42, skin, iris = 'ink', sclera = null, brow = 'ink', browTilt = 0.1, mouth = 'smile', fangs = false, blush = true, ears = false, eye = 1, squint = 1 }) {
-  const head = pivot(parent, p);
-  const front = (x, y, lift = 0) => Math.sqrt(Math.max(0.02, 1 - x * x - y * y)) * R * 0.96 + lift * R; // permukaan wajah
-  const on = (x, y, lift = 0) => [x * R, y * R, front(x, y, lift)];
-  const ex = 0.37, ey = -0.08, er = 0.2 * eye;
-  mesh(bake(`${key}Skull`, () => [
-    ball([0, 0, 0], [R, R * 0.96, R * 0.96], 22, 16), ball(on(0, -0.27), [R * 0.08, R * 0.065, R * 0.07], 8, 6),
-    ...(ears ? [-1, 1].map((k) => lock([[k * R * 0.9, -R * 0.05, 0], [k * R * 1.25, R * 0.05, -R * 0.05], [k * R * 1.62, R * 0.3, -R * 0.1]], R * 0.2, 0.004, 8, 0.45)) : []),
-  ]), skin, head);
-  const eyeAt = (k, dx, dy, lift, sx, sy) => ball(on(k * ex + dx, ey + dy, lift), [R * er * sx, R * er * sy * squint, R * er * 0.45]);
-  if (sclera) mesh(bake(`${key}Sclera`, () => [-1, 1].map((k) => eyeAt(k, 0, 0, -0.01, 1.15, 1.2))), sclera, head, { shadow: false });
-  mesh(bake(`${key}Eyes`, () => [-1, 1].map((k) => eyeAt(k, 0, 0, 0.03, sclera ? 0.68 : 1, sclera ? 0.74 : 1.14))), iris, head, { shadow: false });
-  mesh(bake(`${key}Glint`, () => [-1, 1].map((k) => ball(on(k * ex + 0.06, ey + 0.07, 0.125), [R * 0.048, R * 0.048, R * 0.03], 8, 6))), 'glint', head, { shadow: false });
-  mesh(bake(`${key}Brow`, () => [-1, 1].map((k) => seg(on(k * 0.18, 0.2 - browTilt * 0.5, 0.06), on(k * 0.56, 0.2 + browTilt * 0.5, 0.06), R * 0.035, R * 0.02, 6))), brow, head, { shadow: false });
-  mesh(bake(`${key}Mouth`, () => {
-    if (mouth === 'open') return [ball(on(0, -0.5, -0.01), [R * 0.2, R * 0.17, R * 0.1])];
-    const dir = mouth === 'frown' ? 1 : -1;
-    return [at(tor(R * 0.13, R * 0.025, 14, PI * 0.8), on(0, -0.48 - dir * 0.07, 0.035), [0, 0, dir < 0 ? PI * 1.1 : PI * 0.1])];
-  }), 'mouthInk', head, { shadow: false });
-  if (mouth === 'open') mesh(bake(`${key}Tongue`, () => [ball(on(0, -0.57, 0.055), [R * 0.11, R * 0.06, R * 0.04])]), 'tongue', head, { shadow: false });
-  if (fangs) mesh(bake(`${key}Fang`, () => [-1, 1].map((k) => at(cone(R * 0.045, R * 0.17, 7), on(k * 0.11, -0.52, 0.1), [PI, 0, 0]))), 'fang', head, { shadow: false });
-  if (blush) mesh(bake(`${key}Blush`, () => [-1, 1].map((k) => ball(on(k * 0.6, -0.34, -0.005), [R * 0.11, R * 0.065, R * 0.04]))), 'blush', head, { shadow: false });
-  return head;
-}
-
-// Rambut: tempurung, poni, dan helai panjang yang meruncing. wild menambah jambul acak.
-function chibiHair(head, key, { R = 0.42, len = 1, material = 'inkHair', bangs = true, wild = 0, side = 1 }) {
-  const hair = pivot(head, [0, 0, 0]);
-  mesh(bake(`${key}Hair`, () => {
-    const l = [at(new THREE.SphereGeometry(R * 1.09, 20, 8, 0, PI * 2, 0, 1.0), [0, 0.01, -0.02], [-0.22, 0, 0]),
-      at(new THREE.SphereGeometry(R * 1.08, 20, 10, PI * 0.9, PI * 1.2, 0.2, 2.2), [0, 0, -0.04])]; // setengah bola belakang
-    if (bangs) for (const [x0, x1, y1] of [[-0.05, -0.75, 0.18], [0.02, -0.38, 0.34], [-0.02, 0.42, 0.3], [0.06, 0.8, 0.14]]) l.push(lock([[x0 * R, R * 1.02, R * 0.4], [(x0 + x1) * R * 0.5, R * 0.68, R * 0.92], [x1 * R, y1 * R, R * 0.98]], R * 0.24, 0.006, 12, 0.45));
-    for (const k of [-1, 1]) l.push(lock([[k * R * 0.82, R * 0.5, R * 0.3], [k * R * 1.08, -R * 0.2, R * 0.42], [k * R * 0.98, -R * 0.9 * side, R * 0.4]], R * 0.2, 0.006, 12, 0.6));
-    if (len > 0.5) l.push(lock([[0, R * 0.1, -R * 0.62], [0, -len * 0.45, -R * 0.82], [0, -len * 0.92, -R * 0.66]], R * 1.12, R * 0.5, 16, 0.38));
-    if (len > 0) for (let i = 0; i < 11; i++) {
-      const a = PI * 1.02 + (i / 10) * PI * 0.96, x = cos(a) * R, z = sin(a) * R, L = len * (0.85 + 0.2 * sin(i * 4.3)), w = (0.05 + wild) * sin(i * 2.7);
-      l.push(lock([[x * 0.9, R * 0.15, z * 0.9], [x * 1.18 + w, -L * 0.35, z * 1.1], [x * 1.25 - w, -L * 0.7, z * 1.05], [x * 1.02 + w, -L, z * 0.95]], R * 0.36, 0.035, 16, 0.6));
-    }
-    if (wild) for (let i = 0; i < 12; i++) {
-      const a = i * 2.4, x = cos(a) * R, z = sin(a) * R * 0.6 - R * 0.35;
-      l.push(lock([[x * 0.7, R * 0.75, z * 0.7], [x * 1.15, R * 1.15, z], [x * 1.55, R * (0.95 + 0.4 * sin(i)), z * 1.1]], R * 0.2, 0.004, 10, 0.6));
-    }
-    return l;
-  }), material, hair);
-  return hair;
-}
-
-function flower(parent, key, p, r, petal = 'petalCream') {
-  const f = pivot(parent, p);
-  mesh(bake(`${key}Petals`, () => [0, 1, 2, 3, 4].map((i) => { const a = (i / 5) * PI * 2 + PI / 2; return at(sph(1, 10, 8), [cos(a) * r * 0.55, sin(a) * r * 0.55, 0], [0, 0, a], [r * 0.55, r * 0.34, r * 0.18]); })), petal, f, { shadow: false });
-  mesh(bake(`${key}Core`, () => [ball([0, 0, r * 0.18], [r * 0.24, r * 0.24, r * 0.16], 8, 6)]), 'goldBright', f, { shadow: false });
-  return f;
-}
-
 // Gaun/kain dari profil putar; tatter membuat ujung bawah compang-camping.
 function skirt(pts, { depth = 0.85, tatter = 0, waves = 0.05 } = {}) {
   const low = pts[pts.length - 1][1], top = pts[0][1];
@@ -722,10 +647,6 @@ function skirt(pts, { depth = 0.85, tatter = 0, waves = 0.05 } = {}) {
   }));
 }
 const max0 = (v) => Math.max(0, v);
-
-const hand = (x, y, z, s = 1) => [ball([x, y, z], [0.075 * s, 0.085 * s, 0.06 * s], 10, 8), ...[-1, 0, 1].map((n) => ball([x + n * 0.042 * s, y - 0.085 * s, z + 0.012], [0.022 * s, 0.05 * s, 0.022 * s], 6, 6))];
-const claws = (x, y, z, s = 1) => [ball([x, y, z], [0.085 * s, 0.085 * s, 0.07 * s], 10, 8), ...[-1, 0, 1].map((n) => at(cone(0.022 * s, 0.14 * s, 6), [x + n * 0.05 * s, y - 0.12 * s, z + 0.035], [PI - 0.3, 0, 0]))];
-const foot = (x, y, z, s = 1) => [ball([x, y, z], [0.085 * s, 0.055 * s, 0.13 * s], 10, 8), ...[-1, 0, 1].map((n) => ball([x + n * 0.042 * s, y - 0.01, z + 0.12 * s], [0.026 * s, 0.026 * s, 0.03 * s], 6, 6))];
 
 // bake dengan warna: groups = [[warna, [geometri]], ...]
 function paint(key, groups) {
@@ -742,19 +663,65 @@ function paint(key, groups) {
 const dot = (p, s) => ball(p, s, 9, 7);
 const surf = (R) => (x, y, lift = 0) => [x * R, y * R, Math.sqrt(Math.max(0.02, 1 - x * x - y * y)) * R * 0.96 + lift * R];
 // Wajah hemat: kepala, alis, mulut (satu geometri) dan mata (geometri terpisah agar bisa membara).
-function face(R, c, { skin, iris = 0x2a1a14, white = 0xf6f0e4, brow = 0x2a1a14, frown = false, smile = false, fangs = false, blush = 0 }) {
+// mouth: smile | frown | open | grit. sides memilih mata yang digambar, socket memberi lingkar gelap.
+function face(R, c, { skin, iris = 0x2a1a14, white = 0xf6f0e4, brow = 0x2a1a14, mouth = 'smile', fangs = false, blush = 0, sides = [-1, 1], socket = 0 }) {
   const on = surf(R), at3 = (k, x, y, l) => { const q = on(k * x, y, l); return [q[0] + c[0], q[1] + c[1], q[2] + c[2]]; };
+  const lip = mouth === 'grit' ? [[0x4a1a1a, [dot(at3(1, 0, -0.51, -0.01), [R * 0.24, R * 0.11, R * 0.06])]], [0xfaf4e4, [dot(at3(1, 0, -0.5, 0.04), [R * 0.19, R * 0.045, R * 0.03])]]]
+    : mouth === 'open' ? [[0x4a1a1a, [dot(at3(1, 0, -0.5, -0.01), [R * 0.2, R * 0.13, R * 0.08])]]]
+      : [[0x5a1c1c, [at(tor(R * 0.12, R * 0.028, 10, PI * 0.8), at3(1, 0, mouth === 'frown' ? -0.56 : -0.45, 0.03), [0, 0, mouth === 'frown' ? PI * 0.1 : PI * 1.1])]]];
   const head = [[skin, [dot(c, [R, R * 0.95, R * 0.95]), dot(at3(1, 0, -0.26, 0), [R * 0.06, R * 0.05, R * 0.05])]],
-    [brow, [-1, 1].map((k) => seg(at3(k, 0.14, 0.12, 0.08), at3(k, 0.56, 0.28, 0.06), R * 0.045, R * 0.025, 5))],
-    [0x5a1c1c, frown || smile ? [at(tor(R * 0.12, R * 0.028, 10, PI * 0.8), at3(1, 0, frown ? -0.56 : -0.45, 0.03), [0, 0, frown ? PI * 0.1 : PI * 1.1])] : [dot(at3(1, 0, -0.5, -0.01), [R * 0.18, R * 0.11, R * 0.08])]]];
-  if (fangs) head.push([0xfaf2dc, [-1, 1].map((k) => at(cone(R * 0.045, R * 0.15, 5), at3(k, 0.1, -0.47, 0.09), [PI, 0, 0]))]);
+    [brow, sides.map((k) => seg(at3(k, 0.14, 0.12, 0.08), at3(k, 0.56, 0.28, 0.06), R * 0.045, R * 0.025, 5))], ...lip];
+  if (fangs) head.push([0xfaf2dc, [-1, 1].map((k) => at(cone(R * 0.05, R * 0.17, 5), at3(k, 0.11, -0.46, 0.1), [PI, 0, 0]))]);
   if (blush) head.push([blush, [-1, 1].map((k) => dot(at3(k, 0.6, -0.3, -0.005), [R * 0.11, R * 0.06, R * 0.04]))]);
-  const eyes = [[white, [-1, 1].map((k) => dot(at3(k, 0.38, -0.07, 0.0), [R * 0.2, R * 0.19, R * 0.09]))],
-    [iris, [-1, 1].map((k) => dot(at3(k, 0.36, -0.09, 0.08), [R * 0.12, R * 0.14, R * 0.05]))],
-    [0xffffff, [-1, 1].map((k) => dot(at3(k, 0.41, -0.03, 0.14), [R * 0.035, R * 0.035, R * 0.02]))]];
+  const eyes = [[white, sides.map((k) => dot(at3(k, 0.38, -0.07, 0.0), [R * 0.2, R * 0.19, R * 0.09]))]];
+  if (iris !== null) eyes.push([iris, sides.map((k) => dot(at3(k, 0.36, -0.09, 0.08), [R * 0.12, R * 0.14, R * 0.05]))], [0xffffff, sides.map((k) => dot(at3(k, 0.41, -0.03, 0.14), [R * 0.035, R * 0.035, R * 0.02]))]);
+  if (socket) eyes.unshift([socket, sides.map((k) => dot(at3(k, 0.38, -0.06, -0.03), [R * 0.29, R * 0.27, R * 0.08]))]);
   return { head, eyes };
 }
+// tempurung rambut: puncak, bagian belakang, dua helai samping di dahi
+const hairCap = (R) => [
+  at(new THREE.SphereGeometry(R * 1.09, 18, 7, 0, PI * 2, 0, 1.0), [0, 0.01, -0.02], [-0.22, 0, 0]),
+  at(new THREE.SphereGeometry(R * 1.08, 18, 9, PI * 0.9, PI * 1.2, 0.2, 2.1), [0, 0, -0.04]),
+  ...[-1, 1].map((k) => lock([[0, R * 1.04, R * 0.34], [k * R * 0.6, R * 0.76, R * 0.76], [k * R * 0.98, R * 0.16, R * 0.52]], R * 0.3, 0.012, 10, 0.5)),
+];
+// rambut panjang tergerai sampai len di bawah pusat kepala
+const longHair = (R, len) => [
+  ...hairCap(R),
+  lock([[0, R * 0.2, -R * 0.72], [0, -len * 0.45, -R * 0.95], [0, -len * 0.95, -R * 0.8]], R * 1.05, R * 0.4, 12, 0.36),
+  ...[-1, 1].flatMap((k) => [
+    lock([[k * R * 0.8, R * 0.45, R * 0.2], [k * R * 1.1, -len * 0.3, R * 0.25], [k * R * 0.92, -len * 0.62, R * 0.28], [k * R * 1.15, -len * 0.9, R * 0.15]], R * 0.3, 0.012, 14, 0.6),
+    lock([[k * R * 0.7, R * 0.5, -R * 0.4], [k * R * 1.12, -len * 0.3, -R * 0.55], [k * R * 0.9, -len * 0.66, -R * 0.55], [k * R * 1.1, -len, -R * 0.45]], R * 0.36, 0.015, 14, 0.6),
+  ]),
+];
+// kepala lengkap dengan mata; hairGroups ikut menempel pada kepala
+function headOn(parent, key, p, R, opts, extra = []) {
+  const head = pivot(parent, p), f = face(R, [0, 0, 0], opts);
+  mesh(paint(`${key}Face`, () => [...f.head, ...extra]), 'paint', head);
+  mesh(paint(`${key}OrbEyes`, () => f.eyes), 'paintEye', head, { shadow: false });
+  return head;
+}
+// tangan dan kaki sederhana
+const fist = (x, y, z, s = 1) => [dot([x, y, z], [0.085 * s, 0.085 * s, 0.075 * s])];
+const palm = (x, y, z, s = 1) => [dot([x, y, z], [0.055 * s, 0.075 * s, 0.035 * s]), ...[-1, 0, 1].map((n) => seg([x + n * 0.028 * s, y - 0.04 * s, z], [x + n * 0.055 * s, y - 0.14 * s, z + 0.02], 0.017 * s, 0.008 * s, 5))];
+const claws = (x, y, z, s = 1) => [dot([x, y, z], [0.075 * s, 0.075 * s, 0.06 * s]), ...[-1, 0, 1].map((n) => at(cone(0.022 * s, 0.14 * s, 5), [x + n * 0.05 * s, y - 0.11 * s, z + 0.035], [PI - 0.3, 0, 0]))];
+const foot = (x, y, z, s = 1) => [dot([x, y, z], [0.08 * s, 0.05 * s, 0.13 * s])];
+// sepasang anggota gerak berwarna; mengembalikan [kiri, kanan]
+const pair = (parent, key, x, y, z, groups) => [-1, 1].map((s) => {
+  const j = pivot(parent, [s * x, y, z]);
+  mesh(paint(`${key}${s}`, () => groups(s)), 'paint', j);
+  return j;
+});
+const ears = (R, len = 1) => [-1, 1].map((k) => lock([[k * R * 0.9, -R * 0.05, 0], [k * R * (1 + 0.28 * len), R * 0.06, -R * 0.05], [k * R * (1 + 0.62 * len), R * 0.3, -R * 0.1]], R * 0.21, 0.004, 7, 0.45));
 
+function auraSprite(parent, name, p, size) {
+  const s = new THREE.Sprite(mat(name)); // material bersama, tidak perlu dispose
+  s.position.set(...p); s.scale.setScalar(size);
+  parent.add(s);
+  return s;
+}
+
+// Cahaya oranyenya berasal dari satu PointLight tetap milik engine; menambah lampu
+// saat bermain akan memaksa semua shader dikompilasi ulang.
 function makePocong() {
   const { g, body } = root();
   const HY = 1.55, R = 0.34, f = face(R, [0, HY, 0.13], { skin: 0xe0ac86, frown: true });
@@ -782,137 +749,96 @@ function makePocong() {
 
 function makeTuyul() {
   const { g, body } = root();
+  const skin = 0xb4bcae, cloth = 0xcdb992;
   const torso = pivot(body, [0, 0.38, 0]);
   torso.rotation.x = 0.22;
-  mesh(bake('tuyulBelly', () => [ball([0, 0.14, 0], [0.18, 0.23, 0.15]), ball([0, 0.04, 0.05], [0.16, 0.13, 0.12])]), 'skinTuyul', torso);
-  mesh(bake('tuyulCloth', () => [at(cyl(0.18, 0.2, 0.14, 18), [0, -0.01, 0.01], [0, 0, 0], [1, 1, 0.9]), at(box(0.15, 0.22, 0.035), [0, -0.1, 0.17], [-0.12, 0, 0]), at(tor(0.18, 0.028, 24), [0, 0.07, 0.01], [PI / 2, 0, 0], [1, 0.9, 1])]), 'linenCream', torso);
-  const head = chibiHead(torso, 'tuyul', { p: [0, 0.72, 0.03], R: 0.44, skin: 'skinTuyul', mouth: 'open', ears: true, blush: false, browTilt: -0.04, eye: 1.15 });
+  mesh(paint('tuyulTrunk', () => [
+    [skin, [dot([0, 0.15, 0], [0.17, 0.23, 0.14])]],
+    [cloth, [at(cyl(0.175, 0.2, 0.13, 14), [0, -0.01, 0], [0, 0, 0], [1, 1, 0.9]), at(cone(0.11, 0.24, 4), [0, -0.12, 0.17], [PI, 0, 0], [1, 1, 0.25])]],
+  ]), 'paint', torso);
+  const R = 0.43, head = headOn(torso, 'tuyul', [0, 0.72, 0.03], R, { skin, mouth: 'grit', white: 0xf6f0c8, brow: 0x3a3a34 }, [[skin, ears(R)]]);
   head.rotation.x = -0.22;
-  const arm = () => [seg([0, 0, 0], [0, -0.3, 0.03], 0.055, 0.04), ...hand(0, -0.34, 0.04, 0.85)];
-  const leg = () => [seg([0, 0, 0], [0, -0.3, 0.02], 0.085, 0.05), ...foot(0, -0.33, 0.06, 0.95)];
-  const armL = limb(torso, 'tuyulArm', 'skinTuyul', [-0.19, 0.26, 0], arm), armR = limb(torso, 'tuyulArm', 'skinTuyul', [0.19, 0.26, 0], arm);
-  mesh(bake('tuyulCoin', () => [at(cyl(0.085, 0.085, 0.025, 18), [0, -0.4, 0.1], [PI / 2, 0, 0])]), 'goldBright', armL);
-  const legL = limb(body, 'tuyulLeg', 'skinTuyul', [-0.11, 0.37, 0], leg), legR = limb(body, 'tuyulLeg', 'skinTuyul', [0.11, 0.37, 0], leg);
+  const [armL, armR] = pair(torso, 'tuyulArm', 0.18, 0.26, 0, () => [[skin, [seg([0, 0, 0], [0, -0.28, 0.04], 0.055, 0.04, 7), ...fist(0, -0.32, 0.05, 0.85)]]]);
+  const [legL, legR] = pair(body, 'tuyulLeg', 0.1, 0.37, 0, () => [[skin, [seg([0, 0, 0], [0, -0.3, 0.02], 0.08, 0.05, 7), ...foot(0, -0.33, 0.06, 0.95)]]]);
   return finalize(g, { body, torso, head, armL, armR, legL, legR });
 }
 
 function makeKuntilanak() {
   const { g, body } = root();
-  const dress = mesh(bake('kuntiGown', () => [skirt([[0.13, 1.34], [0.21, 1.24], [0.18, 1.06], [0.25, 0.82], [0.38, 0.5], [0.52, 0.2]], { waves: 0.09 })]), 'gown', body);
-  mesh(bake('kuntiLegs', () => [seg([-0.09, 0.4, 0], [-0.08, 0.04, 0.02], 0.05, 0.035), seg([0.09, 0.4, 0], [0.08, 0.02, -0.02], 0.05, 0.035), ...foot(-0.08, 0.02, 0.05, 0.7), ...foot(0.08, 0, 0.01, 0.7), seg([0, 1.3, 0], [0, 1.45, 0], 0.07)]), 'skinGhost', body);
-  const head = chibiHead(body, 'kunti', { p: [0, 1.8, 0.02], R: 0.43, skin: 'skinGhost', iris: 'irisGrey', browTilt: -0.03, blush: false, eye: 1.08 });
-  const hair = chibiHair(head, 'kunti', { R: 0.43, len: 1.2 });
-  mesh(bake('kuntiStrand', () => [lock([[0.02, 0.45, 0.2], [0.03, 0.2, 0.43], [-0.02, -0.06, 0.45], [0.02, -0.3, 0.38]], 0.05, 0.004, 14, 0.4)]), 'inkHair', head);
-  flower(head, 'kuntiFlower', [0.34, 0.24, 0.3], 0.14).rotation.y = 0.65;
+  const gownC = 0xe6eef2, skin = 0xc3d2d8, hairC = 0x2c2c38;
+  const dress = mesh(paint('kuntiDress', () => [[gownC, [skirt([[0.11, 1.38], [0.21, 1.26], [0.17, 1.05], [0.23, 0.78], [0.34, 0.45], [0.46, 0.24]], { waves: 0.1, tatter: 0.07 })]]]), 'paint', body);
+  mesh(paint('kuntiLegs', () => [[skin, [-1, 1].flatMap((k) => [seg([k * 0.08, 0.42, 0], [k * 0.075, 0.1, 0.02], 0.045, 0.032, 6), ...foot(k * 0.075, 0.08, 0.04, 0.65)]).concat(seg([0, 1.3, 0], [0, 1.48, 0], 0.065, 0.065, 8))]]), 'paint', body);
+  const R = 0.41, head = headOn(body, 'kunti', [0, 1.78, 0.02], R, { skin, sides: [1], socket: 0x333644, iris: null, white: 0xffffff, brow: 0x2c2c38, mouth: 'frown' });
+  const hair = pivot(head);
+  mesh(paint('kuntiMane', () => [[hairC, [
+    ...longHair(R, R * 2.5),
+    // tirai rambut menutup satu mata
+    ...[[-0.2, -0.3], [-0.42, -0.62], [-0.62, -0.95]].map(([x1, x2], i) => lock([[0.05 * R, R * 1.04, R * 0.36], [x1 * R, R * 0.4, R * 1.02], [x2 * R, -R * 0.45, R * 0.98], [x2 * R * 1.05, -R * (1.25 + i * 0.25), R * 0.72]], R * 0.27, 0.01, 14, 0.4)),
+  ]]]), 'paint', hair);
   const arms = [-1, 1].map((s) => {
-    const j = pivot(body, [s * 0.2, 1.22, 0.02]);
-    mesh(bake(`kuntiSleeve${s}`, () => [at(cyl(0.07, 0.15, 0.44, 18, true), [s * 0.02, -0.2, 0])]), 'gown', j);
-    mesh(bake('kuntiHand', () => hand(0, -0.47, 0, 0.85)), 'skinGhost', j);
+    const j = pivot(body, [s * 0.2, 1.24, 0.02]);
+    mesh(paint(`kuntiArm${s}`, () => [[gownC, [at(cyl(0.065, 0.14, 0.4, 12, true), [s * 0.02, -0.19, 0])]], [skin, palm(s * 0.02, -0.44, 0)]]), 'paint', j);
     j.rotation.set(-1.25, 0, s * 0.3);
     return j;
   });
-  auraSprite(body, 'auraCyan', [0, 0.8, -0.2], 2.5);
+  mesh(bake('kuntiMist', () => [[-0.55, 0.55, 0.1], [0.56, 0.9, -0.2], [0.42, 0.15, 0.3]].map(([x, y, z]) => lock([[x, y, z], [x * 1.15, y + 0.14, z], [x * 0.95, y + 0.28, z], [x * 1.08, y + 0.4, z]], 0.045, 0.003, 10))), 'mistCyan', body, { shadow: false });
+  auraSprite(body, 'auraCyan', [0, 0.85, -0.2], 2.5);
   return finalize(g, { body, dress, hair, armL: arms[0], armR: arms[1] });
 }
 
-function furry(shapes, spikes, seed) {
-  // elipsoid berbulu: badan mulus ditambah kerucut kecil sebagai jumbai
-  const list = [];
-  let n = seed;
-  const rnd = () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
-  const up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ');
-  for (const [p, s] of shapes) {
-    list.push(at(sph(1, 18, 14), p, [0, 0, 0], s));
-    for (let i = 0; i < spikes; i++) {
-      const y = rnd() * 2 - 1, a = rnd() * PI * 2, r = Math.sqrt(1 - y * y);
-      const d = new THREE.Vector3(r * cos(a), y, r * sin(a));
-      const pos = [p[0] + d.x * s[0], p[1] + d.y * s[1], p[2] + d.z * s[2]];
-      d.y -= 0.9; d.normalize(); // bulu jatuh ke bawah
-      e.setFromQuaternion(q.setFromUnitVectors(up, d));
-      list.push(at(cone(0.05, 0.16 + rnd() * 0.12, 4), pos, [e.x, e.y, e.z]));
-    }
-  }
-  return list;
-}
-
-// Wajah raksasa (Genderuwo dan Hantu Raya): moncong, alis tebal, mata menyala, taring bawah.
-function ogreFace(head, key, { skin, fur, eye }) {
-  mesh(bake(`${key}Mask`, () => [ball([0, -0.01, 0.23], [0.34, 0.33, 0.22], 20, 16), ball([0, -0.04, 0.43], [0.12, 0.085, 0.09]), ...[-1, 1].map((k) => lock([[k * 0.38, 0, 0.1], [k * 0.52, 0.08, 0.07], [k * 0.66, 0.24, 0.02]], 0.085, 0.004, 8, 0.5))]), skin, head);
-  const eyes = mesh(bake(`${key}Eyes`, () => [-0.14, 0.14].map((x) => ball([x, 0.07, 0.425], [0.085, 0.06, 0.05]))), eye, head, { shadow: false });
-  mesh(bake(`${key}Maw`, () => [ball([0, -0.2, 0.39], [0.19, 0.09, 0.08])]), 'mouthInk', head);
-  mesh(bake(`${key}Fang`, () => [...[-1, 1].map((k) => lock([[k * 0.13, -0.27, 0.44], [k * 0.17, -0.18, 0.49], [k * 0.16, -0.07, 0.48]], 0.045, 0.003, 8)), ...[-0.07, 0, 0.07].map((x) => at(cone(0.025, 0.07, 6), [x, -0.14, 0.455], [PI, 0, 0]))]), 'fang', head);
-  mesh(bake(`${key}Beard`, () => [
-    ...[-1, 1].map((k) => lock([[k * 0.03, 0.14, 0.46], [k * 0.16, 0.2, 0.45], [k * 0.33, 0.21, 0.33]], 0.075, 0.012, 10, 0.6)),
-    ...[-3, -2, -1, 0, 1, 2, 3].map((i) => lock([[i * 0.09, -0.27, 0.34], [i * 0.11, -0.42, 0.37], [i * 0.11, -0.56 + Math.abs(i) * 0.05, 0.32]], 0.085, 0.003, 8, 0.7)),
-  ]), fur, head);
-  return eyes;
-}
+// tubuh berbulu hemat: gumpalan halus ditambah jumbai di tepinya
+const tufts = (list) => list.map(([x, y, z, rz, s = 1]) => at(cone(0.08 * s, 0.24 * s, 4), [x, y, z], [0, 0, rz], [1, 1, 0.6]));
 
 function makeGenderuwo() {
   const { g, body } = root();
   body.scale.setScalar(0.9);
+  const fur = 0x4a352c, skin = 0x8f6a58, horn = 0xe8dcc0, cloth = 0xc09050;
   const torso = pivot(body, [0, 0.95, 0]);
-  mesh(bake('gdrBody', () => furry([[[0, 0.2, -0.02], [0.45, 0.45, 0.36]], [[0, 0.78, -0.08], [0.74, 0.5, 0.42]]], 130, 7)), 'furDusk', torso);
-  mesh(bake('gdrSkin', () => [ball([0, 0.22, 0.2], [0.34, 0.36, 0.22]), ...[-1, 1].map((k) => ball([k * 0.24, 0.78, 0.26], [0.29, 0.22, 0.14]))]), 'skinOgre', torso);
-  mesh(bake('gdrBatik', () => [at(cyl(0.45, 0.5, 0.3, 24, true), [0, -0.1, 0], [0, 0, 0], [1, 1, 0.86]), ...[-1, 0, 1].map((k) => at(cone(0.2, 0.44, 4), [k * 0.24, -0.34, 0.37 - Math.abs(k) * 0.07], [PI, 0, 0], [1, 1, 0.25]))]), 'batik', torso);
-  mesh(bake('gdrSash', () => [at(tor(0.455, 0.045, 30), [0, 0.06, 0], [PI / 2, 0, 0], [1, 0.86, 1]), ...[-3, -2, -1, 0, 1, 2, 3].map((i) => at(box(0.028, 0.2, 0.02), [i * 0.12, -0.14, 0.43 - i * i * 0.012], [0, i * 0.2, 0.6]))]), 'batikDark', torso);
-  const head = pivot(torso, [0, 1.38, 0.2]);
-  mesh(bake('gdrMane', () => furry([[[0, 0.1, -0.08], [0.47, 0.45, 0.34]], [[0, -0.1, -0.2], [0.42, 0.45, 0.28]]], 90, 21)), 'furDusk', head);
-  const eyes = ogreFace(head, 'gdr', { skin: 'skinOgre', fur: 'furDusk', eye: 'eyeEmber' });
-  mesh(bake('gdrHorns', () => [-1, 1].map((k) => lock([[k * 0.2, 0.36, 0.2], [k * 0.29, 0.52, 0.25], [k * 0.27, 0.67, 0.27]], 0.085, 0.004, 10))), 'fang', head);
-  // lengan terangkat memamerkan kepalan
-  const arms = [-1, 1].map((s) => {
-    const j = pivot(torso, [s * 0.68, 0.94, 0]);
-    mesh(bake(`gdrArm${s}`, () => furry([[[s * 0.2, -0.02, 0], [0.34, 0.25, 0.25]], [[s * 0.44, 0.26, 0.06], [0.22, 0.34, 0.22]]], 45, 33 + s)), 'furDusk', j);
-    mesh(bake(`gdrBand${s}`, () => [at(cyl(0.19, 0.17, 0.16, 18), [s * 0.44, 0.55, 0.08])]), 'batik', j);
-    mesh(bake(`gdrFist${s}`, () => [ball([s * 0.43, 0.76, 0.1], [0.19, 0.18, 0.17]), ...[0, 1, 2, 3].map((i) => ball([s * 0.43 - 0.11 + i * 0.075, 0.79, 0.25], [0.045, 0.085, 0.05], 8, 6))]), 'skinOgre', j);
-    return j;
-  });
-  const leg = () => furry([[[0, -0.34, 0], [0.24, 0.42, 0.25]]], 45, 55);
-  const [legL, legR] = [-1, 1].map((s) => {
-    const j = limb(body, 'gdrLeg', 'furDusk', [s * 0.27, 0.86, 0], leg);
-    mesh(bake('gdrFoot', () => foot(0, -0.78, 0.1, 1.9)), 'skinOgre', j);
-    return j;
-  });
-  return finalize(g, { body, torso, head, eyes, armL: arms[0], armR: arms[1], legL, legR });
+  mesh(paint('gdrTorso', () => [
+    [fur, [dot([0, 0.22, 0], [0.45, 0.45, 0.35]), at(sph(1, 14, 10), [0, 0.78, -0.08], [0, 0, 0], [0.74, 0.5, 0.42]), ...tufts([[-0.6, 1.14, -0.1, 0.7], [0.6, 1.14, -0.1, -0.7], [-0.3, 1.28, -0.15, 0.3], [0.3, 1.28, -0.15, -0.3]])]],
+    [skin, [dot([0, 0.24, 0.2], [0.32, 0.34, 0.2]), ...[-1, 1].map((k) => dot([k * 0.24, 0.78, 0.24], [0.29, 0.22, 0.15]))]],
+    [cloth, [at(cyl(0.45, 0.5, 0.26, 18, true), [0, -0.1, 0], [0, 0, 0], [1, 1, 0.86]), ...[-1, 0, 1].map((k) => at(cone(0.21, 0.42, 4), [k * 0.24, -0.34, 0.36 - Math.abs(k) * 0.07], [PI, 0, 0], [1, 1, 0.22]))]],
+    [0x6e4a24, [at(tor(0.46, 0.04, 22), [0, 0.04, 0], [PI / 2, 0, 0], [1, 0.86, 1]), ...[-2, -1, 0, 1, 2].map((i) => seg([i * 0.16 - 0.07, -0.22, 0.45 - i * i * 0.02], [i * 0.16 + 0.07, -0.04, 0.45 - i * i * 0.02], 0.012, 0.012, 4))]],
+  ]), 'paint', torso);
+  const head = pivot(torso, [0, 1.36, 0.2]);
+  mesh(paint('gdrSkull', () => [
+    [fur, [dot([0, 0.08, -0.08], [0.46, 0.45, 0.35]), dot([0, -0.16, -0.14], [0.42, 0.4, 0.26]), ...tufts([[0, 0.52, -0.05, 0, 1.3], [-0.2, 0.47, -0.05, 0.4], [0.2, 0.47, -0.05, -0.4], [-0.46, -0.1, -0.05, 2.0], [0.46, -0.1, -0.05, -2.0]])]],
+    [skin, [dot([0, 0, 0.2], [0.31, 0.3, 0.2]), dot([0, -0.12, 0.34], [0.22, 0.16, 0.14]), dot([0, -0.03, 0.47], [0.1, 0.065, 0.06]), ...[-1, 1].map((k) => lock([[k * 0.36, 0, 0.1], [k * 0.5, 0.07, 0.07], [k * 0.62, 0.22, 0.02]], 0.085, 0.004, 7, 0.5))]],
+    [0x241812, [...[-1, 1].map((k) => seg([k * 0.02, 0.12, 0.43], [k * 0.29, 0.21, 0.32], 0.07, 0.035, 6)), dot([0, -0.2, 0.45], [0.14, 0.035, 0.04])]],
+    [fur, [-2, -1, 0, 1, 2].map((i) => at(cone(0.11, 0.3, 5), [i * 0.11, -0.4 + Math.abs(i) * 0.05, 0.3], [PI + 0.2, 0, i * 0.18]))],
+    [horn, [...[-1, 1].map((k) => lock([[k * 0.26, 0.3, 0.1], [k * 0.52, 0.4, 0.08], [k * 0.56, 0.62, 0.1], [k * 0.44, 0.76, 0.12]], 0.11, 0.004, 14)), ...[-1, 1].map((k) => at(cone(0.04, 0.15, 6), [k * 0.1, -0.14, 0.48], [-0.2, 0, -k * 0.15]))]],
+  ]), 'paint', head);
+  const eyes = mesh(bake('gdrGlare', () => [-1, 1].map((k) => at(sph(1, 10, 8), [k * 0.13, 0.07, 0.42], [0, k * 0.3, k * 0.3], [0.085, 0.052, 0.045]))), 'eyeHoney', head, { shadow: false });
+  const [armL, armR] = pair(torso, 'gdrArm', 0.68, 0.92, 0, (s) => [
+    [fur, [seg([0, 0, 0], [s * 0.2, -0.45, 0], 0.23, 0.18, 8), dot([0, -0.02, 0], [0.26, 0.24, 0.24]), seg([s * 0.2, -0.45, 0], [s * 0.2, -0.9, 0.12], 0.19, 0.23, 8), ...tufts([[s * 0.34, -0.42, 0, s * 2.2]])]],
+    [skin, [dot([s * 0.2, -1.04, 0.14], [0.2, 0.18, 0.19]), ...[0, 1, 2].map((i) => dot([s * 0.2 - 0.09 + i * 0.09, -1.1, 0.3], [0.05, 0.08, 0.05]))]],
+  ]);
+  const [legL, legR] = pair(body, 'gdrLeg', 0.26, 0.86, 0, () => [[fur, [seg([0, 0, 0], [0, -0.66, 0], 0.26, 0.17, 9)]], [skin, [dot([0, -0.76, 0.1], [0.19, 0.1, 0.27])]]]);
+  return finalize(g, { body, torso, head, eyes, armL, armR, legL, legR });
 }
 
 // ---------- Hantu lokal Wave 4 ----------
-function auraSprite(parent, name, p, size) {
-  const s = new THREE.Sprite(mat(name)); // material bersama, tidak perlu dispose
-  s.position.set(...p); s.scale.setScalar(size);
-  parent.add(s);
-  return s;
-}
-
 // Cahaya oranyenya berasal dari satu PointLight tetap milik engine; menambah lampu
 // saat bermain akan memaksa semua shader dikompilasi ulang.
 export function createBanaspatiModel() {
   const g = new THREE.Group(), body = pivot(g, [0, 0.95, 0]);
   body.rotation.y = FACE_HOUSE;
-  mesh(bake('banaHead', () => [ball([0, 0.08, 0], [0.35, 0.33, 0.3], 24, 18), ball([0, -0.4, -0.02], [0.17, 0.24, 0.15])]), 'banaSkin', body, { shadow: false });
+  const R = 0.46, f = face(R, [0, -0.05, 0.02], { skin: 0xffb21e, iris: 0x6a1a08, white: 0xfff4d0, brow: 0x8a2204, mouth: 'frown' });
+  mesh(paint('banaCore', () => f.head), 'paintFire', body, { shadow: false });
+  mesh(paint('banaOrbEyes', () => f.eyes), 'paintEye', body, { shadow: false });
   const flames = pivot(body);
-  mesh(bake('banaCrown', () => [
-    lock([[0, 0.3, -0.05], [-0.09, 0.62, -0.08], [0.07, 0.8, -0.1], [-0.05, 1.02, -0.14]], 0.19, 0.003, 16, 0.6),
+  mesh(paint('banaBlaze', () => [[0xf4560c, [
+    at(new THREE.SphereGeometry(0.52, 20, 14, PI / 2 + 1.0, PI * 2 - 2.0), [0, -0.05, 0]),
+    lock([[0, 0.3, -0.08], [-0.12, 0.62, -0.08], [0.08, 0.82, -0.1], [-0.04, 1.04, -0.12]], 0.27, 0.003, 14, 0.6),
     ...[-1, 1].flatMap((k) => [
-      lock([[k * 0.22, 0.3, -0.05], [k * 0.42, 0.5, -0.08], [k * 0.4, 0.78, -0.1]], 0.13, 0.003, 12, 0.6),
-      lock([[k * 0.3, 0.1, -0.08], [k * 0.52, 0.18, -0.12], [k * 0.6, 0.45, -0.16]], 0.11, 0.003, 12, 0.6),
-      lock([[k * 0.28, -0.08, -0.08], [k * 0.46, -0.12, -0.14], [k * 0.56, 0.06, -0.2]], 0.09, 0.003, 10, 0.6),
+      lock([[k * 0.26, 0.28, -0.08], [k * 0.46, 0.5, -0.08], [k * 0.4, 0.78, -0.1]], 0.17, 0.003, 10, 0.6),
+      lock([[k * 0.38, 0.06, -0.08], [k * 0.6, 0.18, -0.1], [k * 0.62, 0.46, -0.12]], 0.13, 0.003, 10, 0.6),
     ]),
-    ...[-0.12, 0.12].map((x) => lock([[x, 0.34, -0.16], [x * 2, 0.6, -0.26], [x * 1.4, 0.82, -0.36]], 0.12, 0.003, 12, 0.7)),
-    lock([[0, -0.55, -0.02], [0.08, -0.76, -0.1], [-0.05, -0.9, -0.24], [0.03, -0.98, -0.42]], 0.15, 0.003, 16, 0.7),
-  ]), 'banaFlame', flames, { shadow: false });
-  mesh(bake('banaHorns', () => [-1, 1].map((k) => lock([[k * 0.2, 0.3, 0.14], [k * 0.34, 0.44, 0.17], [k * 0.31, 0.68, 0.16]], 0.095, 0.003, 12))), 'fireDeep', body, { shadow: false });
-  mesh(bake('banaEyes', () => [-0.14, 0.14].map((x) => ball([x, 0.09, 0.295], [0.085, 0.062, 0.04]))), 'fireEye', body, { shadow: false });
-  mesh(bake('banaLines', () => [
-    ...[-1, 1].map((k) => seg([k * 0.03, 0.14, 0.33], [k * 0.27, 0.27, 0.27], 0.032, 0.014, 6)),
-    at(tor(0.15, 0.04, 18, PI * 0.9), [0, -0.05, 0.285], [0.22, 0, PI * 1.05], [1.15, 0.85, 0.6]), ball([0, 0.0, 0.315], [0.05, 0.035, 0.03], 8, 6),
-  ]), 'fireDeep', body, { shadow: false });
-  mesh(bake('banaGrin', () => [ball([0, -0.13, 0.27], [0.14, 0.055, 0.05])]), 'fireEye', body, { shadow: false });
-  mesh(bake('banaArms', () => [-1, 1].flatMap((k) => [lock([[k * 0.13, -0.3, 0], [k * 0.34, -0.38, 0.04], [k * 0.38, -0.58, 0.08]], 0.07, 0.05, 10), ...claws(k * 0.38, -0.62, 0.08, 0.85)])), 'banaSkin', body, { shadow: false });
+    lock([[0, 0.1, -0.3], [0.04, 0.45, -0.5], [-0.03, 0.72, -0.62]], 0.24, 0.003, 10, 0.8),
+  ]]]), 'paintFire', flames, { shadow: false });
   const ring = pivot(body);
-  mesh(bake('banaRing', () => [...Array(14)].map((_, i) => { const a = (i / 14) * PI * 2; return at(new THREE.OctahedronGeometry(0.03 + (i % 3) * 0.013), [cos(a) * 0.7, sin(a * 3) * 0.07, sin(a) * 0.7]); })), 'fireTip', ring, { shadow: false });
-  auraSprite(body, 'auraFire', [0, 0.05, -0.15], 2.3);
+  mesh(bake('banaSparks', () => [...Array(7)].flatMap((_, i) => { const a = (i / 7) * PI * 2, x = cos(a) * 0.88, z = sin(a) * 0.88, y = -0.42 + sin(a * 3) * 0.08; return [dot([x, y, z], [0.05, 0.06, 0.05]), at(cone(0.042, 0.13, 5), [x, y + 0.08, z])]; })), 'banaFlame', ring, { shadow: false });
+  auraSprite(body, 'auraFire', [0, 0.05, -0.15], 2.4);
   return finalize(g, { body, flames, ring });
 }
 
@@ -925,20 +851,20 @@ export function createLamporModel() {
     [0x7aa85a, [at(box(1.06, 0.09, 1.8), [0, -0.02, 0])]],
     [brass, [-1, 1].flatMap((x) => [-1, 1].map((z) => at(box(0.13, 0.13, 0.13), [x * 0.45, -0.45, z * 0.81])))],
     [wood, [-1, 1].flatMap((k) => [at(cyl(0.065, 0.065, 2.45, 8), [k * 0.58, -0.3, 0], [PI / 2, 0, 0]), at(tor(0.075, 0.025, 8), [k * 0.58, -0.3, 0.55]), at(tor(0.075, 0.025, 8), [k * 0.58, -0.3, -0.55])])],
-    [0x07100a, [at(new THREE.CircleGeometry(0.47, 20, 0, PI), [0, 0.02, 0.62], [0, 0, 0], [1, 1.2, 1])]],
+    [0x07100a, [at(new THREE.CircleGeometry(0.47, 20, 0, PI), [0, 0.02, 0.06], [0, 0, 0], [1, 1.2, 1]), dot([0, 0.13, 0.4], [0.35, 0.36, 0.32])]],
   ]), 'paint', body);
   const cloth = mesh(paint('kerandaDrape', () => [
     [drape, [
-      at(new THREE.CylinderGeometry(0.55, 0.55, 1.6, 20, 1, true, -PI / 2, PI), [0, 0, -0.03], [-PI / 2, 0, 0], [1, 1, 1.18]),
+      at(new THREE.CylinderGeometry(0.55, 0.55, 0.95, 20, 1, true, -PI / 2, PI), [0, 0, -0.355], [-PI / 2, 0, 0], [1, 1, 1.18]),
       at(new THREE.CircleGeometry(0.55, 20, 0, PI), [0, 0, -0.82], [0, PI, 0], [1, 1.18, 1]),
     ]],
     [0x2c6a42, [
-      at(tor(0.51, 0.07, 22, PI), [0, 0, 0.77], [0, 0, 0], [1, 1.19, 1]),
+      at(tor(0.51, 0.07, 22, PI), [0, 0, 0.12], [0, 0, 0], [1, 1.19, 1]),
       // tirai tersibak di kiri dan kanan bukaan
-      ...[-1, 1].map((k) => lock([[k * 0.05, 0.57, 0.75], [k * 0.33, 0.42, 0.74], [k * 0.43, 0.18, 0.74], [k * 0.46, 0.0, 0.75]], 0.07, 0.13, 10, 0.4)),
+      ...[-1, 1].map((k) => lock([[k * 0.05, 0.57, 0.1], [k * 0.33, 0.42, 0.11], [k * 0.43, 0.18, 0.13], [k * 0.46, 0.0, 0.15]], 0.07, 0.13, 10, 0.4)),
     ]],
   ]), 'paint', body);
-  mesh(bake('lamporGlare', () => [-1, 1].map((k) => at(sph(1, 10, 8), [k * 0.15, 0.24, 0.66], [0, 0, k * 0.42], [0.11, 0.055, 0.03]))), 'eyeLampor', body, { shadow: false });
+  mesh(bake('lamporGlare', () => [-1, 1].map((k) => at(sph(1, 10, 8), [k * 0.14, 0.27, 0.69], [-0.55, k * 0.2, k * 0.42], [0.12, 0.068, 0.055]))), 'eyeLampor', body, { shadow: false });
   mesh(bake('lamporHaze', () => [[-0.78, 0.35, 0.3], [0.8, 0.55, -0.2], [0.72, -0.1, 0.75]].flatMap(([x, y, z]) => [dot([x, y, z], [0.09, 0.1, 0.09]), lock([[x, y + 0.05, z], [x * 1.08, y + 0.2, z - 0.04], [x * 0.96, y + 0.34, z - 0.1]], 0.07, 0.003, 8)])), 'auraHaze', body, { shadow: false });
   auraSprite(body, 'auraViolet', [0, 0.1, -0.3], 2.8);
   return finalize(g, { body, cloth });
@@ -946,69 +872,77 @@ export function createLamporModel() {
 
 export function createKolorIjoModel() {
   const { g, body } = root();
-  const torso = pivot(body, [0, 0.72, 0]);
-  torso.rotation.x = 0.18;
-  mesh(bake('ijoBody', () => [
-    ball([0, 0.12, 0], [0.22, 0.26, 0.17]), ball([0, 0.4, 0], [0.33, 0.23, 0.2]),
-    ...[-1, 1].flatMap((k) => [ball([k * 0.14, 0.43, 0.14], [0.155, 0.11, 0.09]), ball([k * 0.34, 0.49, 0], [0.14, 0.14, 0.14])]),
-    ...[0, 1].flatMap((j) => [-1, 1].map((k) => ball([k * 0.065, 0.23 - j * 0.11, 0.155], [0.062, 0.05, 0.035], 10, 8))),
-    seg([0, 0.55, 0], [0, 0.72, 0.02], 0.1, 0.09),
-  ]), 'skinIjo', torso);
-  mesh(bake('ijoShorts', () => [at(cyl(0.235, 0.29, 0.27, 24, true), [0, -0.05, 0], [0, 0, 0], [1, 1, 0.82])]), 'shortsIjo', torso);
-  mesh(bake('ijoBelt', () => [at(tor(0.238, 0.032, 28), [0, 0.09, 0], [PI / 2, 0, 0], [1, 0.82, 1]), ball([0, 0.08, 0.22], [0.055, 0.045, 0.04], 10, 8), ...[-1, 1].map((k) => seg([0, 0.07, 0.23], [k * 0.09, -0.1, 0.25], 0.024, 0.024, 8))]), 'ropeTan', torso);
-  const head = chibiHead(torso, 'ijo', { p: [0, 1.04, 0.05], R: 0.4, skin: 'skinIjo', sclera: 'eyeWhite', brow: 'hairIjo', browTilt: 0.2, ears: true, fangs: true, blush: false, eye: 1.05 });
-  head.rotation.x = -0.14;
-  mesh(bake('ijoTuft', () => [
-    at(new THREE.SphereGeometry(0.43, 24, 12, 0, PI * 2, 0, 0.95), [0, 0.02, -0.04], [-0.3, 0, 0]),
-    at(new THREE.SphereGeometry(0.43, 20, 14, PI, PI, 0.2, 1.8), [0, 0, -0.04]),
-    ...[...Array(16)].map((_, i) => { const a = i * 2.4, x = cos(a) * 0.3, z = sin(a) * 0.24 - 0.08; return lock([[x * 0.8, 0.28, z], [x * 1.25, 0.46, z - 0.03], [x * 1.55, 0.54 + 0.08 * sin(i), z - 0.14]], 0.11, 0.003, 10, 0.7); }),
-    lock([[0, 0.37, 0.18], [0.02, 0.42, 0.33], [-0.03, 0.27, 0.37]], 0.11, 0.003, 10, 0.6),
-  ]), 'hairIjo', head);
-  mesh(bake('ijoHorns', () => [-1, 1].map((k) => lock([[k * 0.21, 0.22, 0.27], [k * 0.28, 0.36, 0.32], [k * 0.25, 0.5, 0.33]], 0.085, 0.004, 10))), 'fang', head);
-  const arm = () => [seg([0, 0, 0], [0, -0.26, 0], 0.1, 0.075), seg([0, -0.26, 0], [0, -0.5, 0.05], 0.085, 0.065), ball([0, -0.57, 0.06], [0.11, 0.1, 0.1])];
-  const armL = limb(torso, 'ijoArm', 'skinIjo', [-0.39, 0.47, 0], arm), armR = limb(torso, 'ijoArm', 'skinIjo', [0.39, 0.47, 0], arm);
-  const leg = () => [seg([0, 0, 0], [0, -0.34, 0.04], 0.12, 0.085), seg([0, -0.34, 0.04], [0, -0.64, 0], 0.085, 0.06), ...foot(0, -0.68, 0.06, 1.15)];
-  const legL = limb(body, 'ijoLeg', 'skinIjo', [-0.14, 0.73, 0], leg), legR = limb(body, 'ijoLeg', 'skinIjo', [0.14, 0.73, 0], leg);
-  for (const j of [legL, legR]) mesh(bake('ijoCuff', () => [at(cyl(0.135, 0.145, 0.22, 16, true), [0, -0.12, 0.01])]), 'shortsIjo', j);
+  const skin = 0x64bc3c, deep = 0x1f6a2c, horn = 0xefe4c4, shorts = 0x2f8a34;
+  const torso = pivot(body, [0, 0.66, 0]);
+  torso.rotation.x = 0.2;
+  mesh(paint('ijoTrunk', () => [
+    [skin, [dot([0, 0.17, 0], [0.19, 0.25, 0.15]), ...[-1, 1].map((k) => dot([k * 0.09, 0.27, 0.09], [0.11, 0.08, 0.07]))]],
+    [shorts, [at(cyl(0.185, 0.23, 0.18, 14, true), [0, -0.02, 0], [0, 0, 0], [1, 1, 0.85]), ...[-1, 1].map((k) => at(cone(0.12, 0.18, 4), [k * 0.1, -0.14, 0.14], [PI, 0, 0], [1, 1, 0.25]))]],
+  ]), 'paint', torso);
+  const R = 0.39, head = headOn(torso, 'ijo', [0, 0.72, 0.04], R, { skin, iris: 0x1a1a08, white: 0xf2e850, brow: deep, mouth: 'open', fangs: true }, [
+    [skin, ears(R, 1.35)],
+    [deep, [at(new THREE.SphereGeometry(R * 1.07, 18, 7, 0, PI * 2, 0, 0.9), [0, 0.01, -0.02], [-0.3, 0, 0]), at(new THREE.SphereGeometry(R * 1.06, 16, 9, PI, PI, 0.2, 1.8), [0, 0, -0.03]),
+      ...[...Array(11)].map((_, i) => { const a = i * 2.4, x = cos(a) * R * 0.7, z = sin(a) * R * 0.55 - 0.08; return lock([[x * 0.8, R * 0.7, z], [x * 1.25, R * 1.2, z - 0.05], [x * 1.45, R * (1.45 + 0.2 * sin(i)), z - 0.18]], R * 0.27, 0.003, 9, 0.7); })]],
+    [horn, [-1, 1].map((k) => lock([[k * R * 0.5, R * 0.62, R * 0.62], [k * R * 0.66, R * 0.95, R * 0.74], [k * R * 0.56, R * 1.28, R * 0.74]], R * 0.17, 0.004, 8))],
+  ]);
+  head.rotation.x = -0.16;
+  const [armL, armR] = pair(torso, 'ijoArm', 0.22, 0.32, 0, () => [[skin, [seg([0, 0, 0], [0, -0.22, 0], 0.07, 0.052, 7), seg([0, -0.22, 0], [0, -0.4, 0.06], 0.055, 0.045, 7), ...fist(0, -0.45, 0.07, 0.95)]]]);
+  const [legL, legR] = pair(body, 'ijoLeg', 0.11, 0.66, 0, () => [
+    [skin, [seg([0, 0, 0], [0, -0.3, 0.05], 0.09, 0.062, 7), seg([0, -0.3, 0.05], [0, -0.58, 0], 0.062, 0.045, 7), ...foot(0, -0.61, 0.07, 1.15)]],
+    [shorts, [at(cyl(0.1, 0.115, 0.17, 12, true), [0, -0.08, 0.01])]],
+  ]);
   return finalize(g, { body, torso, head, armL, armR, legL, legR });
 }
 
-// Organ kartun yang menggantung di bawah kepala melayang (Krasue, Penanggal, Palasik).
-function organs(parent, key, { lungs = true } = {}) {
-  const trail = pivot(parent, [0, 1.12, 0]);
-  if (lungs) {
-    mesh(bake('lungs', () => [-1, 1].map((k) => at(sph(1, 14, 12), [k * 0.105, -0.17, 0], [0, 0, k * 0.22], [0.095, 0.18, 0.085]))), 'organPink', trail);
-    mesh(bake('heart', () => [ball([0.025, -0.2, 0.09], [0.066, 0.078, 0.05]), seg([0.02, -0.14, 0.1], [-0.02, -0.07, 0.08], 0.022), seg([0.045, -0.14, 0.1], [0.08, -0.08, 0.07], 0.019)]), 'organRed', trail);
-  }
-  mesh(bake(`${key}Gut`, () => [
-    seg([0, 0.06, 0], [0, -0.14, 0.01], 0.038),
-    at(sph(1, 14, 10), [-0.06, -0.35, 0.05], [0, 0, 0.5], [0.13, 0.072, 0.07]),
-    // usus: gulungan bertumpuk lalu ekor
-    lock([[-0.13, -0.45, 0], [0.13, -0.47, 0.03], [0.1, -0.54, 0.07], [-0.09, -0.54, 0.08], [-0.11, -0.61, 0.07], [0.08, -0.61, 0.09], [0.11, -0.68, 0.06], [-0.08, -0.68, 0.07], [-0.06, -0.75, 0.05], [0.05, -0.76, 0.04], [0.02, -0.86, 0.02], [0.05, -0.93, 0.02]], 0.04, 0.024, 90),
-    at(tor(0.14, 0.042, 26), [0, -0.6, 0], [0, 0, 0], [1, 1.25, 0.9]),
-  ]), 'organGut', trail);
-  mesh(bake('liver', () => [at(sph(1, 14, 10), [0.055, -0.33, 0.06], [0, 0, -0.35], [0.11, 0.07, 0.065])]), 'organLiver', trail);
+// Organ kartun yang menggantung di bawah kepala melayang (Penanggal, Palasik).
+function organs(parent, key, { lungs = false } = {}) {
+  const trail = pivot(parent, [0, 1.14, 0]);
+  const zig = (y) => [[-0.11, y, 0.06], [-0.05, y - 0.04, 0.11], [0.01, y + 0.01, 0.11], [0.07, y - 0.04, 0.11], [0.11, y - 0.01, 0.06]];
+  mesh(paint(`${key}Organs`, () => [
+    [0xe59a9a, [seg([0, 0.06, 0], [0, -0.1, 0.02], 0.035, 0.035, 8), at(sph(1, 12, 9), [0.05, -0.19, 0.04], [0, 0, 0.7], [0.12, 0.075, 0.07])]],
+    [0xc25c64, [lock([[-0.12, -0.62, 0.04], [-0.19, -0.5, 0.04], [-0.18, -0.32, 0.05], [-0.06, -0.3, 0.06], [0.1, -0.31, 0.06], [0.19, -0.39, 0.05], [0.18, -0.55, 0.04], [0.08, -0.64, 0.04], [0.02, -0.72, 0.03], [0.03, -0.82, 0.02]], 0.055, 0.033, 30)]],
+    [0xe8a0a0, [lock([...zig(-0.39), ...zig(-0.46).reverse(), ...zig(-0.53), ...zig(-0.59).reverse()], 0.032, 0.032, 56)]],
+    [0x8a3a30, [at(sph(1, 12, 9), [-0.09, -0.21, 0.08], [0, 0, 0.35], [0.11, 0.075, 0.06])]],
+    ...(lungs ? [[0xe8868c, [-1, 1].map((k) => at(sph(1, 10, 8), [k * 0.13, -0.09, -0.01], [0, 0, k * 0.3], [0.07, 0.12, 0.06]))], [0xc0303a, [dot([0, -0.07, 0.07], [0.055, 0.065, 0.045])]]] : []),
+  ]), 'paint', trail);
   return trail;
 }
 
 export function createPalasikModel() {
   const { g, body } = root();
-  const robe = organs(body, 'palasik'); // tanpa gaun: organ menggantikannya
-  const head = chibiHead(body, 'palasik', { p: [0, 1.5, 0], R: 0.42, skin: 'skinPeach', iris: 'irisGrey', browTilt: -0.03, eye: 1.12 });
-  const hair = chibiHair(head, 'palasik', { R: 0.42, len: 0.82 });
+  const skin = 0xd9a47c, cloth = 0x8a3a2c, goldC = 0xe8b840;
+  const robe = organs(body, 'palasik', { lungs: true }); // tanpa gaun: organ menggantikannya
+  const R = 0.36, head = headOn(body, 'palasik', [0, 1.48, 0], R, { skin, blush: 0xd97a68, brow: 0x241612 }, [[0x2a1c18, [...[-1, 1].map((k) => dot([k * R * 0.9, -R * 0.05, -R * 0.1], [R * 0.22, R * 0.42, R * 0.4])), at(new THREE.SphereGeometry(R * 1.04, 16, 8, PI, PI, 0.4, 1.8), [0, 0, -0.03])]]]);
+  // tengkuluk Minang: lilitan dengan dua ujung runcing
+  const hair = pivot(head);
+  mesh(paint('tengkuluk', () => [
+    [cloth, [
+      at(new THREE.SphereGeometry(R * 1.14, 20, 8, 0, PI * 2, 0, 1.05), [0, R * 0.06, -0.02], [-0.14, 0, 0]),
+      at(cyl(R * 1.05, R * 1.02, R * 0.34, 20, true), [0, R * 0.68, -0.02], [-0.1, 0, 0]),
+      ...[-1, 1].map((k) => lock([[k * R * 0.35, R * 0.85, 0], [k * R * 1.05, R * 1.25, 0], [k * R * 1.75, R * 1.72, -0.02]], R * 0.55, 0.004, 12, 0.6)),
+      lock([[-R * 0.9, R * 0.6, 0], [-R * 1.22, -R * 0.1, R * 0.05], [-R * 1.15, -R * 0.9, R * 0.12]], R * 0.2, R * 0.26, 10, 0.35),
+    ]],
+    [goldC, [
+      lock([[-R * 0.98, R * 0.5, R * 0.34], [-R * 0.4, R * 0.74, R * 0.92], [R * 0.4, R * 0.96, R * 0.82], [R * 0.95, R * 0.86, R * 0.3]], R * 0.05, R * 0.05, 18),
+      dot([0, R * 0.5, R * 0.98], [R * 0.09, R * 0.11, R * 0.05]),
+    ]],
+  ]), 'paint', hair);
   const [armL, armR] = [pivot(body), pivot(body)]; // Palasik tidak berlengan; animasi tetap butuh sendinya
-  const bloom = flower(body, 'palasikJasmine', [0.52, 0.94, 0.3], 0.19);
-  mesh(bake('palasikStem', () => [seg([0, -0.1, -0.02], [-0.09, -0.34, -0.02], 0.017), at(sph(1, 10, 8), [0.04, -0.23, -0.02], [0, 0, 0.5], [0.1, 0.045, 0.02]), at(sph(1, 10, 8), [-0.14, -0.2, -0.02], [0, 0, -0.6], [0.09, 0.04, 0.02])]), 'leaf', bloom);
-  auraSprite(body, 'auraViolet', [0, 0.75, -0.15], 2.7);
+  mesh(paint('jasmine', () => [
+    [0xfff8e4, [0, 1, 2, 3, 4, 5].map((i) => { const a = (i / 6) * PI * 2; return at(sph(1, 8, 6), [0.5 + cos(a) * 0.1, 0.97 + sin(a) * 0.1, 0.3], [0, 0, a], [0.11, 0.055, 0.03]); })],
+    [0xf2c030, [dot([0.5, 0.97, 0.34], [0.045, 0.045, 0.03])]],
+    [0x4a9a44, [seg([0.5, 0.9, 0.27], [0.4, 0.6, 0.27], 0.017, 0.017, 6), ...[-1, 1].map((k) => at(sph(1, 8, 6), [0.44 + k * 0.09, 0.7 - k * 0.04, 0.27], [0, 0, k * 0.6], [0.095, 0.042, 0.02]))]],
+  ]), 'paintLit', body);
+  auraSprite(body, 'auraViolet', [0, 0.85, -0.15], 2.4);
   return finalize(g, { body, robe, head, hair, armL, armR });
 }
 
 // ---------- Hantu Asia Tenggara ----------
 function makeKrasue() {
   const { g, body } = root();
-  const R = 0.4, hairC = 0x3a2b24;
+  const R = 0.4, hairC = 0x5a4034;
   const head = pivot(body, [0, 1.52, 0]), f = face(R, [0, 0, 0], { skin: 0xc98e66, blush: 0xe0806c, smile: true }), hair = pivot(head);
-  mesh(paint('krasueFace', () => f.head), 'paint', head);
+  mesh(paint('krasueFace', () => f.head), 'paintKrasue', head);
   mesh(paint('krasueOrbEyes', () => f.eyes), 'paintEye', head, { shadow: false });
   mesh(paint('krasueMane', () => [[hairC, [
     at(new THREE.SphereGeometry(R * 1.09, 18, 7, 0, PI * 2, 0, 1.0), [0, 0.01, -0.02], [-0.22, 0, 0]),
@@ -1023,7 +957,7 @@ function makeKrasue() {
     // gelombang rambut tersibak ke belakang
     ...[-1, -0.55, -0.1, 0.35, 0.8].map((k, i) => lock([[k * R * 0.8, R * 0.3, -R * 0.55], [k * R * 1.35, -R * 0.45, -R * 0.75], [k * R * 1.2, -R * 0.9, -R * 1.15], [k * R * 1.55, -R * (0.95 + (i % 2) * 0.3), -R * 1.55]], R * 0.36, 0.01, 12, 0.6)),
     ...[-1, 1].map((k) => lock([[k * R * 0.8, R * 0.45, R * 0.3], [k * R * 1.08, -R * 0.3, R * 0.35], [k * R * 0.86, -R * 0.82, R * 0.3], [k * R * 1.12, -R * 1.15, R * 0.2]], R * 0.24, 0.006, 12, 0.6)),
-  ]]]), 'paint', hair);
+  ]]]), 'paintKrasue', hair);
   const trail = pivot(body, [0, 1.14, 0]);
   const zig = (y) => [[-0.11, y, 0.06], [-0.05, y - 0.04, 0.11], [0.01, y + 0.01, 0.11], [0.07, y - 0.04, 0.11], [0.11, y - 0.01, 0.06]];
   mesh(paint('krasueGlowGut', () => [
@@ -1033,150 +967,154 @@ function makeKrasue() {
     ]],
     [0x9ee878, [lock([...zig(-0.38), ...zig(-0.45).reverse(), ...zig(-0.52), ...zig(-0.58).reverse()], 0.033, 0.033, 60)]],
   ]), 'paintLit', trail);
-  auraSprite(body, 'auraMint', [0, 0.75, -0.1], 1.9);
+  auraSprite(body, 'auraMint', [0, 1.05, -0.2], 2.7);
   return finalize(g, { body, head, hair, trail });
 }
 
 function makePenanggal() {
   const { g, body } = root();
-  const trail = organs(body, 'penanggal', { lungs: false });
-  const head = chibiHead(body, 'penanggal', { p: [0, 1.5, 0], R: 0.42, skin: 'skinPeach', iris: 'irisBrown', browTilt: 0.14, fangs: true, eye: 1.08 });
-  const hair = chibiHair(head, 'penanggal', { R: 0.42, len: 0.6, wild: 0.03 });
-  // tusuk konde dan anting emas
-  mesh(bake('penanggalPins', () => [
-    ...[[0.62, 0.66], [0.72, 0.5], [0.75, 0.32]].flatMap(([x, y]) => [seg([0.3, 0.26, 0.28], [x, y, 0.2], 0.014), at(new THREE.OctahedronGeometry(0.045), [x, y, 0.2], [0, 0, 0], [0.8, 1.3, 0.5])]),
-    ...[0, 1, 2, 3, 4].map((i) => { const a = (i / 5) * PI * 2; return ball([0.3 + cos(a) * 0.07, 0.26 + sin(a) * 0.07, 0.31], [0.042, 0.042, 0.025], 8, 6); }),
-    ...[-1, 1].flatMap((k) => [ball([k * 0.415, -0.14, 0.12], [0.033, 0.033, 0.033], 8, 6), at(cone(0.062, 0.14, 8), [k * 0.425, -0.25, 0.13]), ...[-1, 0, 1].map((n) => ball([k * 0.425 + n * 0.032, -0.35, 0.13], [0.017, 0.025, 0.017], 6, 6))]),
-  ]), 'goldBright', head);
-  mesh(bake('penanggalGems', () => [ball([0.3, 0.26, 0.345], [0.035, 0.035, 0.02], 8, 6), ...[-1, 1].map((k) => ball([k * 0.43, -0.25, 0.19], [0.02, 0.028, 0.015], 8, 6))]), 'organRed', head);
-  mesh(bake('penanggalVein', () => [-1, 1].map((k) => lock([[k * 0.07, 0.04, 0], [k * 0.2, -0.2, 0.02], [k * 0.17, -0.45, 0.01]], 0.022, 0.012, 14))), 'organRed', trail);
-  const aura = auraSprite(body, 'auraRed', [0, 1.0, -0.15], 2.3);
+  const hairC = 0x2e2024, goldC = 0xf4c23c;
+  const trail = organs(body, 'penanggal');
+  const R = 0.39, head = headOn(body, 'penanggal', [0, 1.52, 0], R, { skin: 0xedc4a4, mouth: 'open', fangs: true, blush: 0xe08478 });
+  const hair = pivot(head);
+  mesh(paint('penanggalBun', () => [
+    [hairC, [...hairCap(R), dot([0, R * 1.3, -R * 0.2], [R * 0.52, R * 0.45, R * 0.48]), ...[-1, 1].map((k) => lock([[k * R * 0.9, R * 0.3, R * 0.2], [k * R * 1.04, -R * 0.35, R * 0.35], [k * R * 0.86, -R * 0.75, R * 0.4]], R * 0.12, 0.004, 9, 0.6))]],
+    [goldC, [
+      at(new THREE.CylinderGeometry(R * 0.46, R * 0.46, R * 0.2, 14, 1, false, -PI / 2, PI), [0, R * 1.5, R * 0.14], [PI / 2, PI, 0]),
+      ...[-1, 1].flatMap((k) => [[0.35, 1.7], [0.02, 1.32]].flatMap(([dy, x]) => [seg([0, R * 1.3, R * 0.05], [k * R * x, R * (1.3 + dy), 0], 0.015, 0.015, 5), at(new THREE.OctahedronGeometry(0.05), [k * R * x, R * (1.3 + dy), 0])])),
+      ...[-1, 1].map((k) => dot([k * R * 1.02, -R * 0.42, R * 0.34], [0.035, 0.065, 0.03])),
+    ]],
+  ]), 'paint', hair);
+  mesh(bake('penanggalWisp', () => [-1, 1].map((k) => lock([[k * 0.1, -0.1, -0.05], [k * 0.26, -0.3, -0.1], [k * 0.16, -0.55, -0.15], [k * 0.3, -0.78, -0.2]], 0.045, 0.003, 14))), 'mistViolet', trail, { shadow: false });
+  const aura = auraSprite(body, 'auraViolet', [0, 0.95, -0.15], 2.5);
   return finalize(g, { body, head, hair, trail, aura });
 }
 
 function makeManananggal() {
   const { g, body } = root();
+  const skin = 0xc99470, hairC = 0x2e2024, top = 0xe6d8b4;
   const torso = pivot(body, [0, 1.02, 0]);
-  mesh(bake('mngBlouse', () => [skirt([[0.08, 0.3], [0.17, 0.24], [0.15, 0.06], [0.19, -0.12]], { tatter: 0.07, waves: 0.03 })]), 'blouse', torso);
-  mesh(bake('mngWaist', () => [at(cyl(0.16, 0.13, 0.08, 20), [0, -0.13, 0], [0, 0, 0], [1, 1, 0.85])]), 'viscera', torso);
-  mesh(bake('mngWisp', () => [-1, 0, 1].map((k) => lock([[k * 0.07, -0.15, 0], [k * 0.14, -0.28, 0.03], [-k * 0.06, -0.36, 0], [k * 0.05 + 0.04, -0.46, -0.04]], 0.065, 0.003, 14, 0.6))), 'spirit', torso, { shadow: false });
-  const head = chibiHead(torso, 'mng', { p: [0, 0.68, 0.03], R: 0.4, skin: 'skinGhost', iris: 'irisGrey', mouth: 'open', fangs: true, ears: true, eye: 1.08 });
-  const hair = chibiHair(head, 'mng', { R: 0.4, len: 0.85 });
-  const arm = () => [at(cyl(0.065, 0.085, 0.16, 12), [0, -0.06, 0]), seg([0, -0.1, 0], [0, -0.44, 0], 0.04, 0.03), ...hand(0, -0.49, 0, 0.85)];
-  const armL = limb(torso, 'mngArm', 'skinGhost', [-0.2, 0.2, 0.02], arm), armR = limb(torso, 'mngArm', 'skinGhost', [0.2, 0.2, 0.02], arm);
-  // sayap kelelawar: selaput berlekuk ditambah tulang jari
-  const bones = [[0.6, 0.6], [1.45, 0.48], [1.3, -0.18], [0.82, -0.46]];
+  mesh(paint('mngTop', () => [
+    [top, [skirt([[0.08, 0.3], [0.19, 0.22], [0.15, 0.06], [0.19, -0.08]], { tatter: 0.07, waves: 0.03 })]],
+    [skin, [at(cyl(0.14, 0.15, 0.1, 14), [0, -0.09, 0], [0, 0, 0], [1, 1, 0.85]), seg([0, 0.28, 0], [0, 0.4, 0], 0.06, 0.06, 8)]],
+    [0xb0303a, [at(cyl(0.155, 0.12, 0.06, 16), [0, -0.16, 0], [0, 0, 0], [1, 1, 0.85])]],
+  ]), 'paint', torso);
+  mesh(bake('mngSmoke', () => [-1, 0, 1].map((k) => lock([[k * 0.07, -0.18, 0], [k * 0.16, -0.34, 0.03], [-k * 0.07, -0.46, 0], [k * 0.07 + 0.06, -0.6, -0.04]], 0.075, 0.003, 14, 0.6))), 'mistGrey', torso, { shadow: false });
+  const R = 0.39, head = headOn(torso, 'mng', [0, 0.68, 0.03], R, { skin, mouth: 'open', fangs: true, blush: 0xd9745c }, [[skin, ears(R, 0.6)]]);
+  const hair = pivot(head);
+  mesh(paint('mngMane', () => [[hairC, longHair(R, R * 1.9)]]), 'paint', hair);
+  const [armL, armR] = pair(torso, 'mngArm', 0.19, 0.19, 0.02, (s) => [[skin, [seg([0, 0, 0], [s * 0.08, -0.4, 0], 0.045, 0.032, 6), ...palm(s * 0.09, -0.45, 0)]]]);
+  // sayap kelelawar lebar: selaput berlekuk ditambah tulang jari
+  const bones = [[0.7, 0.68], [1.62, 0.54], [1.46, -0.2], [0.9, -0.5]];
   const membrane = () => {
     const s = new THREE.Shape();
-    s.moveTo(0, 0.12); s.lineTo(...bones[0]); s.quadraticCurveTo(1.02, 0.68, ...bones[1]);
-    s.quadraticCurveTo(1.15, 0.18, ...bones[2]); s.quadraticCurveTo(0.96, -0.1, ...bones[3]); s.quadraticCurveTo(0.5, -0.08, 0.28, -0.34); s.quadraticCurveTo(0.14, -0.14, 0, -0.12);
-    return at(new THREE.ShapeGeometry(s, 10));
+    s.moveTo(0, 0.12); s.lineTo(...bones[0]); s.quadraticCurveTo(1.14, 0.76, ...bones[1]);
+    s.quadraticCurveTo(1.28, 0.2, ...bones[2]); s.quadraticCurveTo(1.06, -0.12, ...bones[3]); s.quadraticCurveTo(0.55, -0.1, 0.3, -0.36); s.quadraticCurveTo(0.14, -0.14, 0, -0.12);
+    return at(new THREE.ShapeGeometry(s, 8));
   };
   const [wingL, wingR] = [-1, 1].map((k) => {
     const w = pivot(torso, [k * 0.1, 0.18, -0.18]);
     if (k < 0) w.scale.x = -1;
-    mesh(bake('mngWing', () => [membrane()]), 'wing', w);
-    mesh(bake('mngBone', () => [lock([[0, 0, 0], [0.32, 0.36, 0.01], [...bones[0], 0]], 0.04, 0.026, 10), ...bones.slice(1).map(([x, y]) => lock([[...bones[0], 0], [(0.6 + x) / 2, (0.6 + y) / 2 + 0.05, 0.015], [x, y, 0]], 0.022, 0.006, 10)), at(cone(0.032, 0.17, 6), [0.6, 0.71, 0])]), 'voidInk', w);
+    mesh(paint('mngWing', () => [
+      [0x8a6070, [membrane()]],
+      [0x4a2e3c, [lock([[0, 0, 0.01], [0.36, 0.42, 0.02], [...bones[0], 0.01]], 0.045, 0.03, 8), ...bones.slice(1).map(([x, y]) => lock([[...bones[0], 0.01], [(0.7 + x) / 2, (0.68 + y) / 2 + 0.05, 0.02], [x, y, 0.01]], 0.028, 0.006, 8)), at(cone(0.035, 0.18, 5), [0.7, 0.8, 0.01])]],
+    ]), 'paint', w);
     return w;
   });
-  // bagian bawah yang ditinggalkan, mengikuti di bawah badan
-  mesh(bake('mngLower', () => [skirt([[0.14, 0.42], [0.18, 0.32], [0.24, 0.02], [0.3, -0.14]], { tatter: 0.06, waves: 0.08 })]), 'sarongOlive', body);
-  mesh(bake('mngSash', () => [at(tor(0.165, 0.04, 24), [0, 0.37, 0], [PI / 2, 0, 0], [1, 0.85, 1]), ball([0.14, 0.34, 0.11], [0.05, 0.045, 0.04], 8, 6), at(cone(0.11, 0.26, 4), [0.1, 0.23, 0.17], [PI, 0, 0.2], [1, 1, 0.25])]), 'batik', body);
-  mesh(bake('mngStump', () => [at(cyl(0.125, 0.125, 0.02, 20), [0, 0.425, 0], [0, 0, 0], [1, 1, 0.85])]), 'viscera', body);
-  mesh(bake('mngFeet', () => [-1, 1].flatMap((k) => [seg([k * 0.09, 0, 0], [k * 0.09, -0.2, 0], 0.05, 0.035), ...foot(k * 0.09, -0.22, 0.05, 0.8)])), 'skinGhost', body);
   return finalize(g, { body, torso, head, hair, armL, armR, wingL, wingR });
 }
 
 function makeMaeNak() {
   const { g, body } = root();
-  mesh(bake('nakSarong', () => [skirt([[0.19, 1.0], [0.23, 0.8], [0.22, 0.45], [0.25, 0.1]], { waves: 0.03 })]), 'sarongRed', body);
-  mesh(bake('nakTorso', () => [at(lathe([[0.17, 0.98], [0.15, 1.1], [0.19, 1.27], [0.17, 1.4], [0.07, 1.47], [0, 1.47]], 26), [0, 0, 0], [0, 0, 0], [1, 1, 0.8]), ...[-1, 1].flatMap((k) => foot(k * 0.09, 0.05, 0.07, 0.8))]), 'skinGhost', body);
-  mesh(bake('nakSabai', () => [
-    at(cyl(0.2, 0.18, 0.17, 26, true), [0, 1.23, 0], [0, 0, -0.12], [1, 1, 0.82]),
-    lock([[-0.02, 1.2, 0.17], [0.13, 1.37, 0.14], [0.2, 1.45, 0.0], [0.19, 1.3, -0.15], [0.24, 0.9, -0.2], [0.3, 0.55, -0.17]], 0.075, 0.035, 24, 0.5),
-  ]), 'sabai', body);
-  mesh(bake('nakGold', () => [
-    at(tor(0.195, 0.035, 30), [0, 1.0, 0], [PI / 2, 0, 0], [1, 0.82, 1]), at(cyl(0.252, 0.262, 0.11, 36, true), [0, 0.18, 0], [0, 0, 0], [1, 1, 0.86]),
-    ...[-1, 1].map((k) => seg([k * 0.08, 1.45, 0.11], [0, 1.31, 0.19], 0.012)), at(new THREE.OctahedronGeometry(0.055), [0, 1.27, 0.2], [0, 0, 0], [1, 1, 0.45]),
-  ]), 'goldBright', body);
-  const head = chibiHead(body, 'nak', { p: [0, 1.83, 0.02], R: 0.41, skin: 'skinGhost', iris: 'irisGrey', browTilt: 0.03, blush: false, eye: 1.08 });
-  const hair = chibiHair(head, 'nak', { R: 0.41, len: 1.15, bangs: false });
-  mesh(bake('nakPart', () => [-1, 1].map((k) => lock([[k * 0.01, 0.43, 0.12], [k * 0.17, 0.33, 0.35], [k * 0.33, 0.1, 0.34], [k * 0.4, -0.2, 0.22]], 0.12, 0.02, 14, 0.5))), 'inkHair', head);
+  const skin = 0xc99470, red = 0xa8382c, deep = 0x8a3428, goldC = 0xf0bc3c;
+  mesh(paint('nakBody', () => [
+    [deep, [skirt([[0.18, 1.02], [0.23, 0.8], [0.22, 0.45], [0.26, 0.12]], { waves: 0.03 })]],
+    [skin, [at(lathe([[0.16, 0.98], [0.14, 1.1], [0.18, 1.27], [0.16, 1.4], [0.06, 1.48], [0, 1.48]], 18), [0, 0, 0], [0, 0, 0], [1, 1, 0.8]), ...[-1, 1].flatMap((k) => foot(k * 0.09, 0.05, 0.07, 0.85))]],
+    [red, [at(cyl(0.19, 0.17, 0.2, 18, true), [0, 1.23, 0], [0, 0, -0.16], [1, 1, 0.84]), lock([[-0.04, 1.2, 0.16], [0.12, 1.37, 0.14], [0.19, 1.44, 0.0], [0.19, 1.3, -0.15], [0.25, 0.9, -0.2], [0.33, 0.6, -0.18]], 0.085, 0.045, 18, 0.45)]],
+    [goldC, [at(tor(0.19, 0.035, 22), [0, 1.01, 0], [PI / 2, 0, 0], [1, 0.82, 1]), dot([0, 1.01, 0.17], [0.06, 0.06, 0.035]), at(cyl(0.262, 0.272, 0.09, 26, true), [0, 0.2, 0], [0, 0, 0], [1, 1, 0.86])]],
+  ]), 'paint', body);
+  const R = 0.39, head = headOn(body, 'nak', [0, 1.82, 0.02], R, { skin, blush: 0xd9745c });
+  const hair = pivot(head);
+  mesh(paint('nakMane', () => [[0x3a2620, longHair(R, R * 2.6)]]), 'paint', hair);
   // lengan sepanjang 1 satuan; engine menskalakan `sleeve` dan menggeser `hand` saat menyerang
   const arms = [-1, 1].map((k) => {
     const j = pivot(body, [k * 0.19, 1.36, 0.02]);
-    const sleeve = mesh(bake('nakArm', () => [at(cyl(0.05, 0.035, 1, 10), [0, -0.5, 0])]), 'skinGhost', j);
-    const palm = pivot(j);
-    mesh(bake('nakPalm', () => hand(0, -0.04, 0, 0.9)), 'skinGhost', palm);
-    return { joint: j, sleeve, hand: palm };
+    const sleeve = mesh(paint('nakArm', () => [[skin, [at(cyl(0.048, 0.033, 1, 8), [0, -0.5, 0])]]]), 'paint', j);
+    const tip = pivot(j);
+    mesh(paint(`nakPalm${k}`, () => [[skin, palm(0, -0.04, 0)], ...(k < 0 ? [[0xece0c0, [dot([0, -0.25, 0.02], [0.14, 0.15, 0.12]), at(cone(0.07, 0.12, 7), [0, -0.1, 0.02], [PI, 0, 0]), ...[-1, 1].map((n) => at(sph(1, 7, 5), [n * 0.05, -0.05, 0.02], [0, 0, -n * 0.7], [0.03, 0.08, 0.025]))]]] : [])]), 'paint', tip);
+    return { joint: j, sleeve, hand: tip };
   });
-  // buntalan kain di tangan kanan
-  mesh(bake('nakBag', () => [ball([0, -0.24, 0.02], [0.14, 0.15, 0.12]), at(cone(0.07, 0.12, 8), [0, -0.09, 0.02], [PI, 0, 0]), ...[-1, 1].map((k) => at(sph(1, 8, 6), [k * 0.05, -0.04, 0.02], [0, 0, -k * 0.7], [0.03, 0.08, 0.025]))]), 'linenCream', arms[0].hand);
   return finalize(g, { body, head, hair, arms });
 }
 
 function makePhiPop() {
   const { g, body } = root();
+  const skin = 0xae8264, rag = 0x8a765a, hairC = 0x4a3426, claw = 0x8a6048;
   const torso = pivot(body, [0, 0.58, 0]);
   torso.rotation.x = 0.6; // membungkuk
-  mesh(bake('popWrap', () => [skirt([[0.09, 0.44], [0.18, 0.36], [0.14, 0.1], [0.22, -0.08], [0.29, -0.3]], { tatter: 0.1, waves: 0.07 })]), 'ragsTan', torso);
-  mesh(bake('popSash', () => [at(tor(0.155, 0.045, 24), [0, 0.07, 0], [PI / 2, 0, 0], [1, 0.85, 1]), ball([0.1, 0.06, 0.13], [0.055, 0.05, 0.045], 10, 8), ...[0, 1].map((i) => lock([[0.1, 0.05, 0.15], [0.18 + i * 0.06, -0.1, 0.18], [0.2 + i * 0.1, -0.28, 0.16]], 0.045, 0.02, 10, 0.4))]), 'sabai', torso);
-  const head = chibiHead(torso, 'pop', { p: [0, 0.78, 0.1], R: 0.41, skin: 'skinDirty', iris: 'ink', sclera: 'eyeStare', browTilt: -0.01, mouth: 'open', fangs: true, blush: false, eye: 1.22 });
+  mesh(paint('popTunic', () => [
+    [rag, [skirt([[0.08, 0.44], [0.18, 0.36], [0.14, 0.1], [0.21, -0.08], [0.28, -0.28]], { tatter: 0.1, waves: 0.07 })]],
+    [0x6a3a24, [at(tor(0.155, 0.038, 18), [0, 0.08, 0], [PI / 2, 0, 0], [1, 0.85, 1])]],
+  ]), 'paint', torso);
+  const R = 0.39, head = headOn(torso, 'pop', [0, 0.76, 0.1], R, { skin, socket: 0x4a2a2a, iris: null, white: 0xfff6c8, brow: 0x241410, mouth: 'open', fangs: true }, [[skin, ears(R, 0.5)]]);
   head.rotation.x = -0.55;
-  mesh(bake('popScowl', () => [-1, 1].map((k) => seg([k * 0.05, 0.035, 0.42], [k * 0.27, 0.13, 0.34], 0.026, 0.018, 6))), 'ink', head);
-  const hair = chibiHair(head, 'pop', { R: 0.41, len: 0.62, wild: 0.12 });
-  const arm = () => [seg([0, 0, 0], [0, -0.26, 0], 0.055, 0.042), seg([0, -0.26, 0], [0, -0.5, 0.03], 0.042, 0.032), ...claws(0, -0.56, 0.04, 0.95)];
-  const leg = () => [seg([0, 0, 0], [0, -0.28, 0.04], 0.07, 0.048), seg([0, -0.28, 0.04], [0, -0.52, 0], 0.048, 0.035), ...foot(0, -0.54, 0.06, 0.9)];
-  const armL = limb(torso, 'popArm', 'skinDirty', [-0.21, 0.32, 0.03], arm), armR = limb(torso, 'popArm', 'skinDirty', [0.21, 0.32, 0.03], arm);
-  const legL = limb(body, 'popLeg', 'skinDirty', [-0.12, 0.58, 0], leg), legR = limb(body, 'popLeg', 'skinDirty', [0.12, 0.58, 0], leg);
+  const hair = pivot(head);
+  mesh(paint('popMane', () => [[hairC, [
+    ...hairCap(R),
+    ...[...Array(13)].map((_, i) => { const a = PI * (-0.18 + (i / 12) * 1.36), x = cos(a), y = sin(a), w = 0.08 * (i % 2 ? 1 : -1); return lock([[x * R * 0.85, y * R * 0.8, -R * 0.3], [x * R * 1.45 + w, y * R * 1.2, -R * 0.45], [x * R * 1.55 - w, y * R * 1.5 - R * 0.35, -R * 0.55], [x * R * 1.95 + w, y * R * 1.6 - R * 0.55, -R * 0.5]], R * 0.3, 0.004, 14, 0.6); }),
+  ]]]), 'paint', hair);
+  const [armL, armR] = pair(torso, 'popArm', 0.2, 0.32, 0.03, () => [[skin, [seg([0, 0, 0], [0, -0.26, 0], 0.055, 0.04, 6), seg([0, -0.26, 0], [0, -0.5, 0.03], 0.04, 0.032, 6)]], [claw, claws(0, -0.55, 0.04)]]);
+  const [legL, legR] = pair(body, 'popLeg', 0.11, 0.58, 0, () => [[skin, [seg([0, 0, 0], [0, -0.28, 0.05], 0.065, 0.046, 6), seg([0, -0.28, 0.05], [0, -0.52, 0], 0.046, 0.033, 6), ...foot(0, -0.54, 0.07, 0.95)]]]);
   auraSprite(body, 'auraRed', [0, 0.9, -0.2], 2.0);
   return finalize(g, { body, torso, head, hair, armL, armR, legL, legR });
 }
 
 function makeAswang() {
   const { g, body } = root();
+  const fur = 0x454250, deep = 0x2c2a34, fang = 0xf4ecd8;
   const torso = pivot(body, [0, 0.66, 0]);
-  mesh(bake('aswBody', () => furry([[[0, 0.1, 0.22], [0.31, 0.3, 0.34]], [[0, 0.02, -0.3], [0.23, 0.23, 0.38]]], 90, 61)), 'furWolf', torso);
-  mesh(bake('aswTail', () => furry([[[0, 0.16, -0.72], [0.1, 0.13, 0.17]], [[0.02, 0.36, -0.86], [0.11, 0.16, 0.13]], [[0, 0.56, -0.82], [0.075, 0.13, 0.1]]], 24, 83)), 'furWolf', torso);
+  mesh(paint('aswTrunk', () => [
+    [fur, [at(sph(1, 14, 10), [0, 0.1, 0.22], [0, 0, 0], [0.33, 0.32, 0.35]), at(sph(1, 14, 10), [0, 0.02, -0.3], [0.1, 0, 0], [0.22, 0.22, 0.4]), ...[...Array(7)].map((_, i) => at(cone(0.09, 0.24, 4), [0, 0.38 - i * 0.022, 0.3 - i * 0.13], [-0.9, 0, 0], [0.6, 1, 1])),
+      lock([[0, 0.08, -0.62], [0, 0.22, -0.92], [0.02, 0.46, -1.0], [0, 0.68, -0.86]], 0.17, 0.006, 16, 0.8)]],
+  ]), 'paintDark', torso);
   const head = pivot(torso, [0, 0.42, 0.55]);
-  mesh(bake('aswSkull', () => [
-    ...furry([[[0, 0, 0], [0.35, 0.31, 0.28]]], 60, 71),
-    ...[-1, 1].flatMap((k) => [at(cone(0.15, 0.42, 4), [k * 0.23, 0.35, -0.03], [-0.1, 0, -k * 0.32], [1, 1, 0.5]), lock([[k * 0.25, -0.02, 0.08], [k * 0.4, -0.12, 0.06], [k * 0.52, -0.15, 0]], 0.1, 0.004, 8, 0.6)]),
-  ]), 'furWolf', head);
-  mesh(bake('aswEarIn', () => [-1, 1].map((k) => at(cone(0.085, 0.27, 4), [k * 0.232, 0.35, 0.045], [-0.1, 0, -k * 0.32], [1, 1, 0.3]))), 'earPink', head);
-  mesh(bake('aswMuzzle', () => [ball([0, -0.07, 0.27], [0.17, 0.11, 0.15]), ball([0, -0.22, 0.22], [0.13, 0.065, 0.12])]), 'skinWolf', head);
-  mesh(bake('aswMaw', () => [ball([0, -0.16, 0.29], [0.125, 0.055, 0.1]), ball([0, -0.015, 0.415], [0.065, 0.045, 0.04])]), 'mouthInk', head);
-  mesh(bake('aswTeeth', () => [-0.085, -0.03, 0.03, 0.085].flatMap((x, i) => [at(cone(0.018, i % 3 ? 0.055 : 0.11, 5), [x, -0.14 - (i % 3 ? 0 : 0.02), 0.385], [PI, 0, 0]), at(cone(0.015, i % 3 ? 0.045 : 0.075, 5), [x * 0.85, -0.195, 0.33])])), 'fang', head);
-  const eyes = mesh(bake('aswEyes', () => [-0.14, 0.14].map((x) => at(sph(1, 12, 10), [x, 0.07, 0.265], [0, 0, x > 0 ? 0.4 : -0.4], [0.082, 0.055, 0.035]))), 'eyeMoon', head, { shadow: false });
-  const leg = () => [seg([0, 0, -0.02], [0, -0.3, 0.04], 0.11, 0.065), seg([0, -0.3, 0.04], [0, -0.57, 0.02], 0.065, 0.05), ...claws(0, -0.59, 0.07, 1.15)];
-  const legs = [[-0.21, 0.32], [0.21, 0.32], [-0.18, -0.46], [0.18, -0.46]].map(([x, z]) => limb(body, 'aswLeg', 'furWolf', [x, 0.66, z], leg));
+  mesh(paint('aswHead', () => [
+    [fur, [dot([0, 0, 0], [0.34, 0.3, 0.28]), ...[-1, 1].flatMap((k) => [at(cone(0.15, 0.42, 4), [k * 0.22, 0.35, -0.03], [-0.1, 0, -k * 0.32], [1, 1, 0.5]), ...[0, 1].map((i) => lock([[k * 0.24, -0.02 - i * 0.11, 0.06], [k * 0.4, -0.1 - i * 0.12, 0.04], [k * 0.52, -0.1 - i * 0.2, -0.02]], 0.085, 0.004, 7, 0.6))]), dot([0, -0.07, 0.27], [0.17, 0.11, 0.16]), dot([0, -0.23, 0.22], [0.13, 0.06, 0.13])]],
+    [deep, [dot([0, -0.01, 0.43], [0.07, 0.048, 0.045]), ...[-1, 1].map((k) => seg([k * 0.03, 0.11, 0.33], [k * 0.25, 0.2, 0.22], 0.04, 0.02, 5))]],
+    [0x9a4a58, [dot([0, -0.155, 0.3], [0.12, 0.05, 0.1])]],
+    [0x7a5a66, [-1, 1].map((k) => at(cone(0.08, 0.26, 4), [k * 0.222, 0.35, 0.045], [-0.1, 0, -k * 0.32], [1, 1, 0.3]))],
+    [fang, [-0.085, -0.03, 0.03, 0.085].flatMap((x, i) => [at(cone(0.02, i % 3 ? 0.06 : 0.12, 5), [x, -0.14 - (i % 3 ? 0 : 0.02), 0.4], [PI, 0, 0]), at(cone(0.016, i % 3 ? 0.045 : 0.08, 5), [x * 0.85, -0.2, 0.34])])],
+  ]), 'paintDark', head);
+  const eyes = mesh(bake('aswGlare', () => [-1, 1].map((k) => at(sph(1, 10, 8), [k * 0.14, 0.065, 0.265], [0, k * 0.3, k * 0.42], [0.09, 0.052, 0.04]))), 'eyeMoon', head, { shadow: false });
+  const legs = [[-0.2, 0.34], [0.2, 0.34], [-0.18, -0.48], [0.18, -0.48]].map(([x, z]) => {
+    const j = pivot(body, [x, 0.66, z]);
+    mesh(paint('aswLeg', () => [[fur, [seg([0, 0, -0.02], [0, -0.3, 0.05], 0.11, 0.065, 7), seg([0, -0.3, 0.05], [0, -0.57, 0.02], 0.065, 0.05, 7), ...claws(0, -0.59, 0.07, 1.15)]]]), 'paintDark', j);
+    return j;
+  });
   return finalize(g, { body, torso, head, eyes, legs });
 }
 
 function makeMaDa() {
   const { g, body } = root();
-  mesh(bake('madaDress', () => [skirt([[0.1, 1.26], [0.2, 1.17], [0.17, 0.95], [0.23, 0.68], [0.33, 0.36]], { tatter: 0.13, waves: 0.08 })]), 'clothWet', body);
-  mesh(bake('madaBelt', () => [at(tor(0.18, 0.025, 24), [0, 0.93, 0], [PI / 2, 0, 0], [1, 0.86, 1]), seg([0.05, 0.93, 0.16], [0.1, 0.72, 0.22], 0.018)]), 'ropeTan', body);
-  mesh(bake('madaLegs', () => [-1, 1].flatMap((k) => [seg([k * 0.09, 0.45, 0], [k * 0.09, 0.07, 0.02], 0.055, 0.04), ...foot(k * 0.09, 0.05, 0.06, 0.75)]).concat([seg([0, 1.2, 0], [0, 1.38, 0], 0.07)])), 'skinWet', body);
-  const head = chibiHead(body, 'mada', { p: [0, 1.7, 0.03], R: 0.43, skin: 'skinWet', iris: 'irisTeal', mouth: 'frown', brow: 'hairTeal', browTilt: -0.14, ears: true, blush: false, eye: 1.18 });
-  const hair = chibiHair(head, 'mada', { R: 0.43, len: 0.95, material: 'hairTeal', wild: 0.07 });
-  mesh(bake('madaBangs', () => [[0.03, -0.02, -0.34], [0.16, 0.25, -0.2]].map(([x, x1, y1]) => lock([[x * 0.4, 0.45, 0.18], [x, 0.22, 0.43], [x * 0.6, -0.06, 0.46], [x1, y1, 0.38]], 0.05, 0.004, 14, 0.4))), 'hairTeal', head);
-  mesh(bake('madaTears', () => [-1, 1].map((k) => lock([[k * 0.16, -0.14, 0.4], [k * 0.18, -0.23, 0.38], [k * 0.185, -0.3, 0.33]], 0.012, 0.028, 8))), 'water', head, { shadow: false });
-  // teratai, daun, dan gelagah di kepala
-  flower(head, 'madaLotus', [0.3, 0.37, 0.22], 0.17, 'petalWhite').rotation.set(-0.5, 0.6, 0);
-  flower(head, 'madaLotusSmall', [-0.3, 0.38, 0.18], 0.1, 'petalWhite').rotation.set(-0.5, -0.6, 0);
-  mesh(bake('madaWeeds', () => [
-    at(sph(1, 12, 8), [0.33, 0.3, 0.18], [0.3, 0, -0.5], [0.2, 0.04, 0.15]),
-    ...[[0.62, 0.72], [0.74, 0.6]].map(([x, y]) => seg([0.28, 0.34, 0], [x, y, -0.05], 0.014)),
-    ...[-1, 1].map((k) => lock([[k * 0.1, 0.46, 0.05], [k * 0.42, 0.22, 0.12], [k * 0.46, -0.3, 0.1]], 0.025, 0.008, 14)),
-  ]), 'leaf', head);
-  mesh(bake('madaCattail', () => [[0.6, 0.7], [0.72, 0.585]].map(([x, y]) => at(sph(1, 8, 8), [x, y, -0.05], [0, 0, -0.75], [0.04, 0.11, 0.04]))), 'woodWarm', head);
-  const arm = () => [at(cyl(0.06, 0.11, 0.26, 14, true), [0, -0.1, 0]), seg([0, -0.18, 0], [0, -0.46, 0], 0.038, 0.03), ...hand(0, -0.51, 0, 0.85)];
-  const armL = limb(body, 'madaArm', 'skinWet', [-0.2, 1.16, 0.02], arm), armR = limb(body, 'madaArm', 'skinWet', [0.2, 1.16, 0.02], arm);
-  // genangan dan cipratan di kaki
+  const skin = 0x9fdcd4, hairC = 0x8fd8e4, cloth = 0x5f7a68;
+  mesh(paint('madaBody', () => [
+    [cloth, [skirt([[0.09, 1.24], [0.19, 1.16], [0.16, 0.95], [0.22, 0.68], [0.32, 0.4]], { tatter: 0.13, waves: 0.08 })]],
+    [0x45584a, [at(tor(0.17, 0.022, 18), [0, 0.93, 0], [PI / 2, 0, 0], [1, 0.86, 1]), seg([-0.15, 1.02, 0.14], [0.11, 1.27, 0.1], 0.025, 0.025, 5)]],
+    [skin, [-1, 1].flatMap((k) => [seg([k * 0.09, 0.48, 0], [k * 0.09, 0.07, 0.02], 0.052, 0.038, 6), ...foot(k * 0.09, 0.05, 0.06, 0.75)]).concat(seg([0, 1.2, 0], [0, 1.4, 0], 0.065, 0.065, 8))],
+  ]), 'paint', body);
+  const R = 0.41, head = headOn(body, 'mada', [0, 1.7, 0.03], R, { skin, iris: 0x1f7890, white: 0xf4ffff, brow: 0x9fdcd4, blush: 0x78c0c8 }, [[skin, ears(R, 0.8)]]);
+  const hair = pivot(head);
+  mesh(paint('madaMane', () => [
+    [hairC, [...longHair(R, R * 2.3), lock([[0, R * 1.04, R * 0.36], [R * 0.18, R * 0.6, R * 0.98], [-R * 0.1, R * 0.28, R * 1.02]], R * 0.2, 0.004, 10, 0.45)]],
+    // teratai di atas daunnya
+    [0x4f9a48, [at(cyl(R * 0.62, R * 0.62, 0.025, 14), [R * 0.2, R * 1.1, 0], [0.12, 0, -0.18])]],
+    [0xfdfdf4, [0, 1, 2, 3, 4, 5, 6].map((i) => { const a = (i / 7) * PI * 2; return lock([[R * 0.2, R * 1.13, 0], [R * 0.2 + cos(a) * R * 0.3, R * 1.3, sin(a) * R * 0.3], [R * 0.2 + cos(a) * R * 0.44, R * 1.48, sin(a) * R * 0.44]], R * 0.14, 0.003, 7, 0.6); })],
+    [0xf2c838, [dot([R * 0.2, R * 1.28, 0], [R * 0.14, R * 0.11, R * 0.14])]],
+  ]), 'paint', hair);
+  const [armL, armR] = pair(body, 'madaArm', 0.2, 1.15, 0.02, (s) => [[skin, [seg([0, 0, 0], [s * 0.06, -0.44, 0], 0.042, 0.03, 6), ...palm(s * 0.07, -0.49, 0)]]]);
   mesh(bake('madaSplash', () => [
-    at(tor(0.44, 0.018, 36), [0, 0.03, 0], [PI / 2, 0, 0]),
-    ...[...Array(9)].map((_, i) => { const a = (i / 9) * PI * 2, x = cos(a), z = sin(a); return lock([[x * 0.45, 0.02, z * 0.45], [x * 0.55, 0.18 + (i % 3) * 0.05, z * 0.55], [x * 0.66, 0.12, z * 0.66]], 0.045, 0.004, 10); }),
+    at(tor(0.42, 0.03, 30), [0, 0.035, 0], [PI / 2, 0, 0]),
+    ...[...Array(9)].flatMap((_, i) => { const a = (i / 9) * PI * 2, x = cos(a), z = sin(a), h = 0.2 + (i % 3) * 0.07; return [lock([[x * 0.42, 0.02, z * 0.42], [x * 0.53, h, z * 0.53], [x * 0.65, h * 0.7, z * 0.65]], 0.06, 0.004, 8), dot([x * 0.7, h + 0.06, z * 0.7], [0.028, 0.034, 0.028])]; }),
   ]), 'water', body, { shadow: false });
   return finalize(g, { body, head, hair, armL, armR });
 }
@@ -1184,7 +1122,7 @@ function makeMaDa() {
 function makeHantuRaya() {
   const { g, body } = root();
   body.scale.setScalar(0.82);
-  const plate = 0x302c34, dark = 0x1c1a20, skin = 0x36323c, goldC = 0xd9a93c;
+  const plate = 0x4a4656, dark = 0x2a2732, skin = 0x565064, goldC = 0xffc93c;
   const torso = pivot(body, [0, 0.98, 0]);
   mesh(paint('rayaCuirass', () => [
     [dark, [dot([0, 0.24, 0], [0.34, 0.34, 0.27]), at(cyl(0.38, 0.47, 0.26, 12, true), [0, 0.02, 0], [0, 0, 0], [1, 1, 0.82]), ...[-1, 0, 1].map((k) => at(cone(0.19, 0.5, 4), [k * 0.23, -0.27, 0.32 - Math.abs(k) * 0.07], [PI, 0, 0], [1, 1, 0.22]))]],
@@ -1195,7 +1133,7 @@ function makeHantuRaya() {
   mesh(paint('rayaHead', () => [
     [skin, [dot([0, 0, 0], [0.37, 0.36, 0.34]), dot([0, -0.15, 0.2], [0.23, 0.15, 0.17]), dot([0, -0.04, 0.34], [0.07, 0.055, 0.06]), ...[-1, 1].map((k) => lock([[k * 0.33, -0.02, 0], [k * 0.5, 0.06, -0.03], [k * 0.66, 0.24, -0.06]], 0.085, 0.004, 8, 0.45))]],
     [dark, [...[-1, 1].map((k) => seg([k * 0.02, 0.09, 0.36], [k * 0.29, 0.2, 0.28], 0.06, 0.03, 6)), dot([0, -0.2, 0.34], [0.13, 0.035, 0.04])]],
-    [0x77727c, [-1, 1].map((k) => lock([[k * 0.22, 0.24, 0.02], [k * 0.55, 0.36, 0], [k * 0.63, 0.62, 0], [k * 0.46, 0.88, 0.02]], 0.13, 0.004, 16))],
+    [0xb9b2a4, [-1, 1].map((k) => lock([[k * 0.22, 0.24, 0.02], [k * 0.55, 0.36, 0], [k * 0.63, 0.62, 0], [k * 0.46, 0.88, 0.02]], 0.13, 0.004, 16))],
     [0xf0e6c8, [-1, 1].map((k) => at(cone(0.04, 0.14, 6), [k * 0.1, -0.15, 0.37], [-0.2, 0, -k * 0.15]))],
   ]), 'paintDark', head);
   const eyes = mesh(bake('rayaGlare', () => [-1, 1].map((k) => at(sph(1, 10, 8), [k * 0.14, 0.05, 0.325], [0, k * 0.3, k * 0.35], [0.1, 0.05, 0.04]))), 'eyeEmber', head, { shadow: false });
@@ -1208,7 +1146,7 @@ function makeHantuRaya() {
       [goldC, [at(tor(0.335, 0.035, 18), [s * 0.05, 0, 0], [PI / 2, 0, -s * 0.55]), at(tor(0.19, 0.028, 8), [s * 0.13, -0.49, 0], [PI / 2, 0, 0]), at(tor(0.155, 0.028, 8), [s * 0.18, -0.9, 0.07], [PI / 2, 0, 0])]],
       [0x77727c, [at(cone(0.09, 0.34, 6), [s * 0.27, 0.36, 0], [0, 0, -s * 0.6])]],
     ]), 'paintDark', j);
-    mesh(bake(`rayaWisp${s}`, () => [...flame(s * 0.42, -0.72, 0.14, 1.2), ...flame(s * 0.36, 0.42, -0.08, 0.85)]), 'flameTeal', j, { shadow: false });
+    mesh(bake(`rayaWisp${s}`, () => [...flame(s * 0.42, -0.72, 0.14, 1.7), ...flame(s * 0.36, 0.42, -0.08, 1.45)]), 'flameTeal', j, { shadow: false });
     j.rotation.z = s * 0.14;
     return j;
   });
@@ -1221,7 +1159,8 @@ function makeHantuRaya() {
     ]), 'paintDark', j);
     return j;
   });
-  auraSprite(body, 'auraCyan', [0, 1.6, -0.45], 2.6);
+  auraSprite(body, 'auraCyan', [0, 1.6, -0.45], 3.8);
+  auraSprite(body, 'auraCyan', [0, 0.3, 0], 2.4);
   return finalize(g, { body, torso, head, eyes, armL: arms[0], armR: arms[1], legL, legR });
 }
 
