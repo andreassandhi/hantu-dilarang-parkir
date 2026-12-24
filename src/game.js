@@ -685,14 +685,14 @@ export class Game {
     const k = walk * walk * (3 - 2 * walk);
     u.obj.position.set(USTAD.x - 2.3 * (1 - k), USTAD.y + 0.04 * (1 - k) + (walk < 1 ? abs(sin(walk * 14)) * 0.05 : 0), USTAD.z);
 
-    // menengadahkan tangan dan mengangguk; tangan kanan mengayun saat melepas doa
+    // tasbih di samping, telapak kanan terbuka ke depan dan mengayun saat melepas doa
     const c = u.cast * u.cast, breathe = sin(t * 1.6);
-    parts.armL.rotation.set(-1.25 + breathe * 0.08, 0, 0.3);
-    parts.armR.rotation.set(-1.25 + breathe * 0.08 - c * 0.75, 0, -0.3 + c * 0.25);
+    parts.armL.rotation.set(-0.25 + breathe * 0.06, 0, -0.22);
+    parts.armR.rotation.set(-1.25 + breathe * 0.08 - c * 0.75, 0, 0.3 - c * 0.2);
     parts.head.rotation.x = 0.16 + sin(t * 1.6 - 0.6) * 0.09 - c * 0.22;
     parts.head.rotation.z = min(1, u.confused * 2) * 0.32; // miring kebingungan
     parts.body.rotation.x = -c * 0.12; parts.body.position.y = breathe * 0.012;
-    parts.tasbih.rotation.x = 1.25 + sin(t * 2.1) * 0.14;
+    parts.tasbih.rotation.x = 0.25 + sin(t * 2.1) * 0.14;
 
     const pulse = 1 + sin(t * 2.4) * 0.1 + u.surge * 0.8 + c * 0.25, gold = min(1, (u.level - 1) / 2);
     parts.aura.scale.setScalar(max(0.01, u.aura * (1 + sin(t * 1.7) * 0.03 + u.surge * 0.35)));
@@ -857,10 +857,10 @@ export class Game {
     b.obj.position.set(BIKSU.x - 2.3 * (1 - k), BIKSU.y + 0.04 * (1 - k) + (walk < 1 ? abs(sin(walk * 14)) * 0.05 : 0), BIKSU.z);
     if (b.target && (b.target.dying || b.target.gone)) b.target = null;
 
-    // tangan menangkup di dada; tongkat terangkat saat garis ditarik dan mengayun saat menembak
+    // satu telapak tegak di dada; tongkat terangkat saat garis ditarik dan mengayun saat menembak
     const breathe = sin(t * 1.4), c = b.cast * b.cast, ready = this.drag ? 0.8 : b.target ? 0.35 : 0;
-    parts.armL.rotation.set(-1.1 + breathe * 0.04 - c * 0.15, 0, 0.42);
-    parts.armR.rotation.set(-1.0 + breathe * 0.04 - ready * 0.35 - c * 0.7, 0, -0.38 + ready * 0.3 + c * 0.2);
+    parts.armL.rotation.set(breathe * 0.03 - c * 0.15, 0, 0);
+    parts.armR.rotation.set(-1.0 + breathe * 0.04 - ready * 0.35 - c * 0.7, 0, 0.2 - ready * 0.2 - c * 0.2);
     parts.staff.rotation.x = 1.0 - ready * 0.1 + c * 0.55;
     parts.head.rotation.x = 0.13 + sin(t * 1.4 - 0.5) * 0.05 - ready * 0.12;
     parts.body.rotation.x = c * 0.1; parts.body.position.y = breathe * 0.01;
@@ -903,7 +903,7 @@ export class Game {
     this.hurtGhost(g, b.power.dps * BIND_TICK, 0, 'biksu'); // di layar tamu hanya kilatan
   }
 
-  ropeHand() { return this.biksu.obj.userData.parts.armR.localToWorld(hand.set(0, -0.62, 0.05)); }
+  ropeHand() { return this.biksu.obj.userData.parts.armR.localToWorld(hand.set(0, -0.5, 0.05)); }
   waist(g, out) { return out.set(g.obj.position.x, g.obj.position.y + g.def.height * (g.def.scale || 1) * 0.5, g.obj.position.z); }
 
   drawRope() {
