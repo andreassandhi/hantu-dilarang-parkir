@@ -5,13 +5,13 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { FXAAPass } from 'three/examples/jsm/postprocessing/FXAAPass.js';
-import { createEnvironment, createUnit, createGhost, createProjectile, createOrb, createUstadModel, createBiksuModel, createRope, createKnot, createTargetRing, createGhostKingSealModel, createTierAura } from './models.js';
+import { createEnvironment, createUnit, createGhost, createProjectile, createOrb, createUstadModel, createBiksuModel, createRope, createKnot, createTargetRing, createGhostKingSealModel, createTierAura, createFogBank } from './models.js';
 import { Effects } from './effects.js';
 import { OffenseMode } from './offenseMode.js';
 import { DuelHost, DuelGuest } from './duelMode.js';
 import {
-  ROWS, COLS, TILE, START_ENERGY, ORB_VALUE, SKY_ORB_INTERVAL, ORB_LIFETIME, SPAWN_X, FIRE_X, HOUSE_X, PREP_TIME,
-  UNITS, UNIT_ORDER, GHOSTS, WAVES, USTAD, BIKSU, OFFENSE, MERGE, TIERS, ghostDef, waveSize, colToX, rowToZ,
+  ROWS, COLS, TILE, ORB_VALUE, ORB_LIFETIME, SPAWN_X, FIRE_X, HOUSE_X,
+  UNITS, UNIT_ORDER, GHOSTS, USTAD, BIKSU, OFFENSE, MERGE, NIGHTS, QUICK, FOG_X, TIERS, ghostDef, waveSize, colToX, rowToZ,
 } from './config.js';
 
 const { sin, cos, abs, max, min, PI } = Math;
@@ -121,6 +121,12 @@ export class Game {
     this.aimRope = createRope(); this.rope = createRope(); this.knot = createKnot();
     this.aimRing = createTargetRing(); this.lockRing = createTargetRing();
     for (const o of [this.aimRope, this.rope, this.knot, this.aimRing, this.lockRing]) { o.visible = false; s.add(o); }
+
+    // kampanye: jalur yang tidak dipakai digelapkan, dan kabut menutup sisi kanan
+    const lane = new THREE.PlaneGeometry(COLS * TILE, TILE).rotateX(-PI / 2), shade = new THREE.MeshBasicMaterial({ color: 0x05080f, transparent: true, opacity: 0.62, depthWrite: false });
+    this.shades = Array.from({ length: ROWS }, (_, r) => { const m = new THREE.Mesh(lane, shade); m.position.set(0, 0.04, rowToZ(r)); m.visible = false; s.add(m); return m; });
+    this.fogBank = createFogBank(FOG_X + 0.2, SPAWN_X + 1.5, ROWS * TILE + 1);
+    this.fogBank.visible = false; s.add(this.fogBank);
 
     // sorotan petak: isi tipis dan bingkai siku
     const h = this.highlight = new THREE.Group();
@@ -236,10 +242,10 @@ export class Game {
     for (const o of ['ID', 'SEA']) for (const t of [2, 3]) g.add(createTierAura(t, o));
     this.fx.waves.forEach((w) => { w.visible = true; });
     this.scene.add(g);
-    this.rope.visible = this.knot.visible = this.aimRing.visible = true;
+    this.rope.visible = this.knot.visible = this.aimRing.visible = this.fogBank.visible = this.shades[0].visible = true;
     this.renderer.shadowMap.needsUpdate = true;
     this.composer.render();
-    this.rope.visible = this.knot.visible = this.aimRing.visible = false;
+    this.rope.visible = this.knot.visible = this.aimRing.visible = this.fogBank.visible = this.shades[0].visible = false;
     this.fx.clear();
     this.scene.remove(g);
     this.warm = made; // material klon ini sengaja disimpan agar program shader tetap hidup
@@ -357,28 +363,33 @@ export class Game {
   clearSelection() { this.selected = null; this.shovel = false; this.hooks.selection(this); }
 
   // ---------- Status permainan ----------
-  resetState() {
-    this.energy = START_ENERGY;
+  resetState(night = QUICK) {
+    this.night = night;
+    this.shades.forEach((m, r) => { m.visible = !night.rows.includes(r); });
+    this.fogBank.visible = night.fog;
+    this.result = { lost: 0, petasan: 0 }; // bahan penilaian bintang
+    this.boss = null;
+    this.energy = night.energy;
     this.cooldowns = Object.fromEntries(UNIT_ORDER.map((t) => [t, 0]));
     this.grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
-    this.wave = -1; this.queue = []; this.spawnTimer = 0; this.nextWave = PREP_TIME; this.waveAge = 0;
+    this.wave = -1; this.queue = []; this.spawnTimer = 0; this.nextWave = night.prep; this.waveAge = 0;
     this.skyTimer = 4; this.killed = 0; this.endTimer = 0;
-    this.total = WAVES.reduce((n, w) => n + waveSize(w), 0);
+    this.total = night.waves.reduce((n, w) => n + waveSize(w), 0);
     this.invaded = false;
     this.selected = null; this.shovel = false;
   }
 
-  // stage: null untuk mode klasik, angka untuk stage Mode Penyerang,
+  // stage: null untuk Main Cepat, { night: indeks } untuk kampanye, angka untuk stage Mode Penyerang,
   // atau { duel: 'host' | peran tamu, mode, link } untuk permainan online
   start(stage = null) {
     const seat = () => this.offense && `${this.offense.role} ${this.offense.part}`;
     const old = seat(), moved = this.offense?.finale > 0; // sinematik menggeser kamera
     this.cleanup();
-    this.resetState();
+    this.resetState(NIGHTS[stage?.night]);
     this.state = 'playing'; this.paused = false;
     // tiap mode mendaftarkan diri ke this.offense
     if (stage?.duel) new (stage.duel === 'host' ? DuelHost : DuelGuest)(this, stage.link, stage.mode, stage.duel);
-    else if (stage !== null) new OffenseMode(this, stage);
+    else if (typeof stage === 'number') new OffenseMode(this, stage);
     this.hooks.reset(this);
     if (moved || old !== seat()) { this.computeFit(); this.resetCamera(); }
     if (this.offense) {
@@ -389,7 +400,8 @@ export class Game {
     }
     this.hooks.selection(this);
     this.hooks.hud(this);
-    this.hooks.notice('Siapkan pertahanan', 'Tanam Bunga Melati dulu untuk mengumpulkan energi');
+    if (this.night.intro) this.hooks.notice(`Stage ${stage.night + 1}: ${this.night.name}`, this.night.intro);
+    else this.hooks.notice('Siapkan pertahanan', 'Tanam Bunga Melati dulu untuk mengumpulkan energi');
   }
 
   toMenu() {
@@ -437,13 +449,14 @@ export class Game {
   plant({ col, row }) {
     const type = this.selected, def = UNITS[type];
     if (this.grid[row][col]) { this.audio.deny(); return this.hooks.deny(type, 'Petak sudah terisi'); }
+    if (!this.night.rows.includes(row)) { this.audio.deny(); return this.hooks.deny(type, 'Jalur ini aman malam ini'); }
     if (this.energy < def.cost) return;
     this.energy -= def.cost;
     this.cooldowns[type] = def.cooldown;
     const { x, z } = this.addUnit(type, col, row);
     this.fx.dust(v1.set(x, 0.15, z), 9);
     this.audio.plant();
-    if (type === 'petasan') this.audio.fuse();
+    if (type === 'petasan') { this.audio.fuse(); this.result.petasan++; }
     this.clearSelection();
     this.hooks.hud(this);
   }
@@ -461,6 +474,7 @@ export class Game {
   dig({ col, row }) {
     const u = this.grid[row][col];
     if (!u) return this.audio.deny();
+    if (u.hp < u.def.hp / 2) this.result.lost++; // mencabut tanaman yang hampir hancur tetap dihitung
     this.removeUnit(u);
     this.fx.dust(v1.set(u.x, 0.2, u.z), 12);
     this.audio.dig();
@@ -496,7 +510,9 @@ export class Game {
     this.dynamic.add(obj);
     const g = { id: ++this.serial, type, def, obj, row, x: obj.position.x, z, hp: def.hp, tier: 1, souls: 1, pop: 0, rest: 0, slow: 0, flash: 0, phase: Math.random(), dying: 0, biting: false };
     this.ghosts.push(g);
-    this.hooks.label(g); // nama dan bendera negara asal
+    g.veiled = this.night.fog && g.x > FOG_X;
+    obj.visible = !g.veiled;
+    if (!g.veiled) this.hooks.label(g); // nama dan bendera negara asal
     this.ghostVoice(type);
     if (def.immuneToUstad && !this.offense) {
       if (!this.invaded) {
@@ -511,7 +527,7 @@ export class Game {
   // ---------- Evolusi ----------
   // Hanya host atau pemain tunggal yang menggabungkan; tamu menerima tier lewat potret keadaan.
   mergeGhosts() {
-    if (this.replica || (!this.offense && this.wave < MERGE.fromWave - 1)) return;
+    if (this.replica || (!this.offense && (!this.night.merge || this.wave < this.night.merge - 1))) return;
     const free = (g) => g.tier < TIERS.length && !g.dying && !g.gone && !g.breach && !g.leap && g.rest <= 0 && g.hp > 0;
     const list = this.ghosts;
     for (let i = 0; i < list.length; i++) {
@@ -576,6 +592,7 @@ export class Game {
   loseUnit(u, by) {
     this.emit('lost', u.id, !this.replica && by && this.offense?.owner?.(by));
     this.removeUnit(u);
+    this.result.lost++;
     this.offense?.unitLost(u, false, by);
     this.fx.dust(v1.set(u.x, 0.5, u.z), 12);
     this.audio.dig();
@@ -618,16 +635,16 @@ export class Game {
 
   startWave() {
     this.wave++; this.waveAge = 0;
-    const w = WAVES[this.wave], pool = Object.entries(w.list).flatMap(([t, n]) => Array(n).fill(t));
+    const { waves, ustad, biksu } = this.night, w = waves[this.wave], pool = Object.entries(w.list).flatMap(([t, n]) => Array(n).fill(t));
     for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
     if (this.wave === 0) pool.sort((a, b) => (a === 'tuyul') - (b === 'tuyul')); // pocong lambat dulu
     this.queue = [...pool, ...w.boss, ...w.late];
     this.spawnTimer = 0.5;
     this.lastRow = -1;
     this.audio.wave();
-    this.hooks.notice(`Wave ${this.wave + 1}: ${w.title}`, this.wave === WAVES.length - 1 ? 'Gelombang terakhir. Bertahanlah sampai subuh!' : 'Hantu mulai berdatangan');
-    if (!this.ustad && this.wave >= USTAD.wave - 1) this.spawnUstad();
-    if (!this.biksu && this.wave >= BIKSU.wave - 1) this.spawnBiksu();
+    this.hooks.notice(`Wave ${this.wave + 1}: ${w.title}`, this.wave === waves.length - 1 ? 'Gelombang terakhir. Bertahanlah sampai subuh!' : 'Hantu mulai berdatangan');
+    if (!this.ustad && ustad && this.wave >= ustad - 1) this.spawnUstad();
+    if (!this.biksu && biksu && this.wave >= biksu - 1) this.spawnBiksu();
     this.hooks.hud(this);
   }
 
@@ -931,7 +948,7 @@ export class Game {
     else this.updateWaves(dt);
     if (this.state !== 'playing') return; // pertandingan bisa berakhir di langkah ini
     if (!this.deckBelow) this.skyTimer -= dt;
-    if (this.skyTimer <= 0) { this.skyTimer = this.offense?.stage.sky ?? SKY_ORB_INTERVAL; this.dropOrb(colToX(Math.floor(Math.random() * 7)), rowToZ(Math.floor(Math.random() * ROWS)), 8); }
+    if (this.skyTimer <= 0) { this.skyTimer = this.offense?.stage.sky ?? this.night.sky; this.dropOrb(colToX(Math.floor(Math.random() * 7)), rowToZ(Math.floor(Math.random() * ROWS)), 8); }
     if (this.ustad) this.updateUstad(dt);
     if (this.biksu) this.updateBiksu(dt);
     this.units.forEach((u) => u.dead || this.updateUnit(u, dt));
@@ -948,7 +965,8 @@ export class Game {
         return false;
       });
     }
-    if (this.wave === WAVES.length - 1 && !this.queue.length && !this.ghosts.length) {
+    if (this.night.fog) this.fogBank.userData.drift(this.time);
+    if (this.wave === this.night.waves.length - 1 && !this.queue.length && !this.ghosts.length) {
       this.endTimer += dt;
       if (this.endTimer > 0.8) this.finish(true);
     }
@@ -960,17 +978,28 @@ export class Game {
       this.spawnTimer -= dt;
       if (this.spawnTimer <= 0) {
         let row;
-        do row = Math.floor(Math.random() * ROWS); while (row === this.lastRow);
+        const { rows } = this.night;
+        do row = rows[Math.floor(Math.random() * rows.length)]; while (row === this.lastRow);
         this.lastRow = row;
-        this.spawnGhost(this.queue.shift(), row);
-        this.spawnTimer = WAVES[this.wave].gap * (0.8 + Math.random() * 0.4);
+        this.arrive(this.queue.shift(), row);
+        this.spawnTimer = this.night.waves[this.wave].gap * (0.8 + Math.random() * 0.4);
         if (!this.queue.length) this.nextWave = 25;
       }
-    } else if (this.wave < WAVES.length - 1) {
+    } else if (this.wave < this.night.waves.length - 1) {
       if (this.wave >= 0 && !this.ghosts.length) this.nextWave = min(this.nextWave, 5);
       this.nextWave -= dt;
       if (this.nextWave <= 0) this.startWave();
     }
+  }
+
+  // entry: jenis hantu, atau 'jenis:tier' untuk mini boss yang datang sudah berevolusi
+  arrive(entry, row) {
+    const [type, tier] = entry.split(':'), g = this.spawnGhost(type, row);
+    if (!tier) return;
+    this.evolve(g, +tier, false);
+    g.hp = g.def.hp; this.boss = g;
+    this.audio.wave();
+    this.hooks.notice(`${g.def.name} Murka!`, 'Mini boss datang. Siapkan tembok dan tembakan terkuatmu', true);
   }
 
   updateUnit(u, dt) {
@@ -1053,6 +1082,7 @@ export class Game {
   updateGhost(g, dt) {
     const { obj, def } = g, { parts, tintable } = obj.userData;
     g.flash = max(0, g.flash - dt * 6); g.slow = max(0, g.slow - dt);
+    if (g.veiled && g.x < FOG_X) { g.veiled = false; obj.visible = true; this.fx.fog(v1.set(g.x, 0.6, g.obj.position.z)); this.hooks.label(g); }
     for (const m of tintable) {
       m.color.copy(m.userData.base);
       m.emissive.copy(m.userData.baseEmissive).lerp(g.flashColor || FLASH, g.flash * 0.3);

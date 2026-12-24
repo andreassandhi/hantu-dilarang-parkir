@@ -211,3 +211,30 @@ h2 { font-size: 34px; line-height: 1.1; }
 @media (max-width: 620px) { .monk #progress { top: 12px; } #seats li { font-size: 15px; } }
 @media (max-width: 760px) { .offense #clock, .monk #clock { top: 134px; } #link.soft { top: 180px; } }
 @media (max-width: 620px) and (min-height: 600px) { #link.soft { top: auto; bottom: 200px; } }
+
+/* ---------- Kampanye ---------- */
+.stage.night { background: var(--red); } .stage.night:hover { background: #c23d27; }
+#map h3 { margin: 18px 0 0; font: 400 25px 'Kavoon', serif; color: var(--ink); }
+#map .label.wide { width: min(900px, 100%); }
+#map p { margin: 4px 0 10px; }
+#path { list-style: none; margin: 20px 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px 0; }
+#path li { position: relative; }
+/* jalan setapak putus-putus antar stage */
+#path li:not(:nth-child(5n))::after { content: ''; position: absolute; top: 28px; left: calc(50% + 34px); right: calc(-50% + 34px); border-top: 4px dotted #a8321f88; }
+#path button { display: flex; flex-direction: column; align-items: center; width: 100%; padding: 0 4px; background: none; border: 0; line-height: 1.2; }
+#path b { display: grid; place-items: center; width: 58px; height: 58px; margin-bottom: 6px; font: 400 26px 'Kavoon', serif; color: var(--paper); background: var(--red); border: 4px solid var(--paper); border-radius: 50%; box-shadow: 0 0 0 3px var(--red); }
+#path span { font-size: 15px; font-weight: 800; }
+#path i { font-style: normal; font-size: 15px; color: #8a4d00; }
+#path .locked b, #path .soon b { background: #7d745f; box-shadow: 0 0 0 3px #7d745f; }
+#path .locked i, #path .soon i { color: #5d5645; } #path .locked span, #path .soon span { color: #5d5645; }
+#path button[aria-pressed="true"] b { background: var(--ink); box-shadow: 0 0 0 3px var(--gold); }
+.label .goals { justify-content: center; justify-items: start; width: max-content; max-width: 100%; margin: 0 auto; text-align: left; font-size: 17px; }
+.goals i { font-style: normal; margin-right: 8px; color: #8a4d00; }
+.goals .got { font-weight: 800; }
+#boss { width: 100%; margin-top: 8px; text-align: right; }
+#boss > div { height: 10px; border: 2px solid var(--gold); border-radius: 4px; background: #0b1424b0; }
+#bossFill { height: 100%; background: #d2381f; }
+@media (max-width: 620px) {
+  #path { gap: 12px 0; } #path b { width: 44px; height: 44px; font-size: 20px; } #path span, #path i { font-size: 12px; }
+  #path li:not(:nth-child(5n))::after { top: 21px; left: calc(50% + 27px); right: calc(-50% + 27px); border-top-width: 3px; }
+}

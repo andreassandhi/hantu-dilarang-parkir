@@ -42,6 +42,20 @@ Serangannya berupa **Api Doa**: bola api kecil jingga di Level 1, kuning-jingga 
 
 Angkanya diatur di `USTAD` dalam `src/config.js`.
 
+## Kampanye Jaga Malam
+
+Stage terbuka satu per satu. Tiap stage membawa hal baru dan tiga bintang: menang, membatasi tanaman yang hancur, dan satu tantangan lagi. Bintang dari beberapa percobaan digabung dan disimpan di perangkat ini.
+
+| Stage | Hal baru |
+| --- | --- |
+| 1. Ronda Pertama | Melati dan Bambu, hanya tiga jalur |
+| 2. Tuyul Masuk Kampung | Bawang Merah, lima jalur |
+| 3. Selepas Isya | Kendi Tanah dan Ustad |
+| 4. Malam Berkabut | Petasan, hantu tersembunyi di balik kabut |
+| 5. Jumat Kliwon | Evolusi hantu, mini boss Genderuwo Lv.3 |
+
+Stage 6 sampai 10 tampil di peta sebagai "Segera hadir". Isi stage diatur di `NIGHTS` dalam `src/config.js`. **Main Cepat** adalah malam empat wave yang lama.
+
 ## Hantu internasional
 
 Di akhir Wave 2 datang hantu Asia Tenggara: Krasue dan Mae Nak (Thailand), Penanggal (Malaysia), Manananggal (Filipina). Mereka kebal doa karena beda bahasa (`immuneToUstad: true`), jadi hanya unit pertahanan yang bisa mengalahkannya. Ustad mendahulukan hantu lokal, dan baru mencoba hantu internasional kalau tidak ada hantu lokal dalam jangkauan.
@@ -61,7 +75,7 @@ Keempatnya bisa didoakan Ustad.
 
 ## Evolusi hantu
 
-Dua hantu sejenis dan setingkat yang berdekatan di satu jalur melebur menjadi satu hantu yang lebih kuat. Berlaku di Mode Penyerang, Main Ber-2, Main Ber-3, dan mulai Wave 3 di Jaga Malam. Hantu yang sudah menembus ke segel tidak melebur lagi.
+Dua hantu sejenis dan setingkat yang berdekatan di satu jalur melebur menjadi satu hantu yang lebih kuat. Berlaku di Mode Penyerang, Main Ber-2, Main Ber-3, Main Cepat mulai Wave 3, dan Stage 5 kampanye. Hantu yang sudah menembus ke segel tidak melebur lagi.
 
 | Tingkat | Ukuran | HP | Serangan | Catatan |
 | --- | --- | --- | --- | --- |
@@ -134,6 +148,7 @@ src/effects.js        partikel, kilatan, guncangan layar
 src/offenseMode.js    Mode Penyerang: AI pertahanan, segel, kiriman pemain
 src/duelMode.js       online: aturan di host, cermin halus di layar tamu
 src/lobby.js          room, peran, kesiapan, jeda bersama, putus sambung
+src/progress.js       bintang dan stage kampanye yang terbuka
 src/stats.js          hitungan main global (Abacus) dan cadangan localStorage
 src/network.js        pembungkus PeerJS, satu host dengan satu atau dua tamu
 src/audio.js          synthesizer Web Audio

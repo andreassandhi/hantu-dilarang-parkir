@@ -540,6 +540,23 @@ export function createTierAura(tier, origin) {
   return g;
 }
 
+// Kabut tebal di sisi kanan halaman (kampanye). Sprite dan materialnya dibuat sekali.
+export function createFogBank(left, right, depth) {
+  const g = new THREE.Group(), cols = 5, rows = 5;
+  for (const [color, opacity, y, size] of [[0x31425a, 0.62, 0.9, 5.2], [0x5a6f8c, 0.3, 1.9, 4.4]]) {
+    const m = new THREE.SpriteMaterial({ map: dotTexture(), color, opacity, transparent: true, depthWrite: false });
+    for (let i = 0; i < cols * rows; i++) {
+      if (y > 1 && i % 2) continue;
+      const s = new THREE.Sprite(m);
+      s.userData.home = [left + ((i % cols) + 0.5) * ((right - left) / cols), y, (Math.floor(i / cols) / (rows - 1) - 0.5) * depth, i * 1.7];
+      s.position.set(...s.userData.home); s.scale.set(size, size * 0.72, 1);
+      g.add(s);
+    }
+  }
+  g.userData.drift = (t) => g.children.forEach((s) => { const [x, h, z, k] = s.userData.home; s.position.set(x + sin(t * 0.23 + k) * 0.55, h + sin(t * 0.4 + k * 2) * 0.12, z + cos(t * 0.19 + k) * 0.4); });
+  return g;
+}
+
 // ---------- Segel Raja Hantu ----------
 // Prisma cahaya di atas umpak batu. parts.cage disembunyikan saat segel pecah,
 // sedangkan parts.king tetap ada untuk adegan bangkit.

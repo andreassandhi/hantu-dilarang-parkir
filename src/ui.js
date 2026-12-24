@@ -1,6 +1,7 @@
-import { UNITS, UNIT_ORDER, WAVES, USTAD, GHOSTS, COUNTRIES, SUMMONS, SUMMON_ORDER, STAGES, ROLES, AURA, waveSize } from './config.js';
+import { UNITS, UNIT_ORDER, USTAD, NIGHTS, NIGHTS_SOON, GHOSTS, COUNTRIES, SUMMONS, SUMMON_ORDER, STAGES, ROLES, AURA, waveSize } from './config.js';
 import { Lobby } from './lobby.js';
 import { cachedStats, getPlayStats, recordGameStart, formatWib } from './stats.js';
+import { starsOf, countStars, unlocked, recordNight } from './progress.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -55,14 +56,10 @@ export class UI {
       b.addEventListener('click', () => this.begin(i));
       $('stages').append(b);
     });
-    WAVES.slice(1).forEach((_, i) => {
-      const mark = document.createElement('i');
-      mark.style.left = `${(WAVES.slice(0, i + 1).reduce((a, w) => a + waveSize(w), 0) / game.total) * 100}%`;
-      $('bar').append(mark);
-    });
+    this.buildMap();
     $('play').addEventListener('click', () => this.begin(null));
     $('again').addEventListener('click', () => { if (this.stage?.duel) { this.audio.click(); this.lobby.ready(); } else this.begin(this.stage); });
-    $('next').addEventListener('click', () => this.begin(this.stage + 1));
+    $('next').addEventListener('click', () => this.begin(this.stage?.night >= 0 ? { night: this.stage.night + 1 } : this.stage + 1));
     for (const id of ['toMenu', 'quit']) $(id).addEventListener('click', () => this.openMenu());
     $('aura').addEventListener('click', () => game.offense?.cast?.());
     $('shovel').addEventListener('click', () => game.toggleShovel());
@@ -98,14 +95,60 @@ export class UI {
     this.loadStats();
   }
 
-  deck() { return this.game.offense?.deck || (this.game.attacking ? SUMMON_ORDER : UNIT_ORDER); }
+  deck() { return this.game.offense?.deck || (this.game.attacking ? SUMMON_ORDER : this.game.night.units); }
   begin(stage) {
     this.audio.unlock(); this.audio.click();
     this.stage = stage;
-    $('menu').hidden = $('end').hidden = $('paused').hidden = true; $('hud').hidden = false;
+    $('menu').hidden = $('map').hidden = $('end').hidden = $('paused').hidden = true; $('hud').hidden = false;
     this.game.start(stage);
     // satu-satunya pintu masuk permainan: tombol mulai, Main Lagi, stage, dan pertandingan online
     recordGameStart(stage?.match).then((s) => this.paintStats(s));
+  }
+
+  // ---------- Peta stage kampanye ----------
+  buildMap() {
+    [...NIGHTS.map((n) => n.name), ...NIGHTS_SOON].forEach((name, i) => {
+      const li = document.createElement('li'), b = document.createElement('button');
+      b.type = 'button'; b.innerHTML = `<b>${i + 1}</b><span>${name}</span><i></i>`;
+      b.addEventListener('click', () => { this.audio.click(); this.pickNight(i); });
+      li.append(b); $('path').append(li);
+    });
+    $('campaign').addEventListener('click', () => { this.audio.unlock(); this.openMap(); });
+    $('mapBack').addEventListener('click', () => { this.audio.click(); $('map').hidden = true; $('menu').hidden = false; });
+    $('toMap').addEventListener('click', () => { this.openMenu(); this.openMap(); });
+    $('mapStart').addEventListener('click', () => this.begin({ night: this.picked }));
+    this.paintCampaign();
+  }
+  paintCampaign() {
+    const stars = starsOf(), got = stars.reduce((a, b) => a + countStars(b), 0);
+    $('campaignInfo').textContent = got ? `${got} dari ${NIGHTS.length * 3} bintang` : 'Mulai dari Stage 1';
+  }
+  openMap() {
+    this.audio.click();
+    const stars = starsOf(), open = NIGHTS.map((_, i) => unlocked(i, stars));
+    [...$('path').children].forEach((li, i) => {
+      const n = countStars(stars[i] || 0), b = li.firstElementChild, soon = i >= NIGHTS.length;
+      li.className = soon ? 'soon' : !open[i] ? 'locked' : n ? 'done' : 'open';
+      b.lastElementChild.textContent = soon ? 'Segera hadir' : !open[i] ? 'Terkunci' : '★'.repeat(n) + '☆'.repeat(3 - n);
+      b.setAttribute('aria-label', `Stage ${i + 1}, ${b.children[1].textContent}, ${soon ? 'segera hadir' : open[i] ? `${n} dari 3 bintang` : 'terkunci'}`);
+    });
+    // langsung menunjuk stage terbuka yang belum dimenangkan
+    const next = open.findIndex((ok, i) => ok && !(stars[i] & 1));
+    this.pickNight(next < 0 ? NIGHTS.length - 1 : next);
+    $('menu').hidden = true; $('map').hidden = false;
+  }
+  pickNight(i) {
+    const n = NIGHTS[i], stars = starsOf(), open = !!n && unlocked(i, stars);
+    [...$('path').children].forEach((li, k) => li.firstElementChild.setAttribute('aria-pressed', k === i));
+    this.picked = i;
+    $('mapTitle').textContent = `Stage ${i + 1}: ${n ? n.name : NIGHTS_SOON[i - NIGHTS.length]}`;
+    $('mapInfo').textContent = !n ? 'Stage ini masih disiapkan.' : open ? `Baru: ${n.fresh}. ${n.waves.length} wave.` : `Menangkan Stage ${i} dulu untuk membukanya.`;
+    this.paintGoals($('mapGoals'), n, stars[i]);
+    $('mapStart').disabled = !open;
+  }
+  paintGoals(list, n, bits) {
+    list.hidden = !n;
+    if (n) list.innerHTML = ['Menang', ...n.goals.map((g) => g.text)].map((t, k) => `<li class="${bits & (1 << k) ? 'got' : ''}"><i aria-hidden="true">${bits & (1 << k) ? '★' : '☆'}</i>${t}</li>`).join('');
   }
 
   // ---------- Statistik di Menu Utama ----------
@@ -124,6 +167,7 @@ export class UI {
     this.game.toMenu();
     this.reset(this.game);
     $('end').hidden = $('paused').hidden = $('hud').hidden = true; $('menu').hidden = false;
+    this.paintCampaign();
     this.loadStats();
   }
   showRole(t) {
@@ -216,7 +260,7 @@ export class UI {
       if (bump) $('energy').animate([{ transform: 'scale(1.14)' }, { transform: 'none' }], { duration: 220 });
       return this.tick(g);
     }
-    $('wave').textContent = g.wave < 0 ? 'Persiapan' : `Wave ${g.wave + 1} dari ${WAVES.length}`;
+    $('wave').textContent = g.wave < 0 ? 'Persiapan' : `Wave ${g.wave + 1} dari ${g.night.waves.length}`;
     $('fill').style.width = `${(g.killed / g.total) * 100}%`;
     $('bar').setAttribute('aria-valuenow', Math.round((g.killed / g.total) * 100));
     if (bump) $('energy').animate([{ transform: 'scale(1.14)' }, { transform: 'none' }], { duration: 220 });
@@ -230,6 +274,9 @@ export class UI {
       c.classList.toggle('poor', g.energy < defs[t].cost);
       c.lastElementChild.style.transform = `scaleY(${g.cooldowns[t] / defs[t].cooldown})`;
     }
+    const boss = g.boss && !g.boss.gone ? g.boss : null;
+    if ($('boss').hidden === !!boss) $('boss').hidden = !boss;
+    if (boss) { this.write('bossName', `${boss.def.name} Lv.${boss.tier}`); $('bossFill').style.width = `${(Math.max(0, boss.hp) / boss.def.hp) * 100}%`; }
     if (!g.offense) return;
     // teks hanya ditulis saat berubah agar tidak memicu tata letak tiap bingkai
     const { seal, fog } = g.offense, line = `Segel Raja Hantu ${Math.ceil(seal.hp)}/${seal.max}`, mist = `Kabut malam: ${Math.ceil(fog)}`;
@@ -287,6 +334,15 @@ export class UI {
     $('monk').hidden = $('target').hidden = !monk; $('energy').hidden = monk;
     $('hud').classList.toggle('monk', monk);
     for (const t of SUMMON_ORDER) this.cards[t].hidden = !!offense && !deck.includes(t);
+    for (const t of UNIT_ORDER) this.cards[t].hidden = !game.night.units.includes(t);
+    $('bar').querySelectorAll('i').forEach((m) => m.remove());
+    let sum = 0;
+    for (const w of game.night.waves.slice(0, -1)) {
+      const mark = document.createElement('i');
+      mark.style.left = `${((sum += waveSize(w)) / game.total) * 100}%`;
+      $('bar').append(mark);
+    }
+    $('boss').hidden = true;
     $('hud').classList.toggle('offense', offense);
     $('cards').hidden = $('shovel').hidden = offense || monk; $('summons').hidden = $('fog').hidden = !offense;
     $('energy').title = offense ? 'Energi Mistis' : 'Energi Melati';
@@ -314,21 +370,23 @@ export class UI {
   }
   rematch(text) { $('again').disabled = !this.lobby.connected || this.lobby.mine; $('rematch').textContent = text; }
   abandoned(text) {
-    $('paused').hidden = $('next').hidden = true;
+    $('paused').hidden = $('next').hidden = $('endGoals').hidden = $('toMap').hidden = true;
     $('endTitle').textContent = 'Pertandingan berhenti'; $('endText').textContent = text;
     $('end').classList.remove('lost');
     this.rematch('');
     $('end').hidden = false;
   }
   end(won, g) {
-    const o = g.offense, duel = !!o?.link;
+    const o = g.offense, duel = !!o?.link, level = this.stage?.night;
+    $('endGoals').hidden = $('toMap').hidden = true;
     $('again').disabled = false; $('rematch').textContent = '';
-    $('next').hidden = !(o && !duel && won && o.index < STAGES.length - 1);
+    $('next').hidden = !(!duel && won && (o ? o.index < STAGES.length - 1 : level < NIGHTS.length - 1));
     if (duel) this.endDuel(o, won);
     else if (o) {
       $('endTitle').textContent = won ? 'Raja Hantu bebas!' : 'Energi Mistis habis';
       $('endText').textContent = won ? `Segel pecah setelah ${o.sent} hantu dikirim. Halaman Pak Ustad kini milik kalian.` : `Segel masih tersisa ${Math.ceil(o.seal.hp)} dari ${o.seal.max}. Coba jalur lain, atau pancing Biksu dengan hantu murah.`;
-    } else this.endClassic(won, g);
+    } else if (level >= 0) this.endNight(won, g, level);
+    else this.endClassic(won, g);
     $('end').classList.toggle('lost', !won);
     setTimeout(() => { if (g.state === 'won' || g.state === 'lost') $('end').hidden = false; }, o?.finale ? 200 : 900);
   }
@@ -345,6 +403,13 @@ export class UI {
     if (guard) $('endText').textContent = `${by} memecahkan segel sebelum waktu habis dan menang.`;
     else if (mode === 'race') $('endText').textContent = won ? 'Kamu menang! Serangan terakhir ke segel datang dari pasukanmu.' : `${by} mendaratkan serangan terakhir dan menang.`;
     else $('endText').textContent = `Kamu menang! Segel pecah setelah ${sent} hantu dikirim.`;
+  }
+  endNight(won, g, i) {
+    const n = NIGHTS[i], bits = won ? recordNight(i, g.result) : 0, lost = g.result.lost;
+    $('toMap').hidden = false;
+    this.paintGoals($('endGoals'), n, bits);
+    $('endTitle').textContent = won ? `Stage ${i + 1} selesai!` : 'Rumah kemasukan hantu';
+    $('endText').textContent = won ? `${g.killed} hantu diusir, ${lost ? `${lost} tanaman hancur` : 'semua tanaman selamat'}.${i === NIGHTS.length - 1 ? ' Kamu sudah menamatkan semua stage yang ada.' : ''}` : `Kamu mengusir ${g.killed} dari ${g.total} hantu. Coba susun pertahanan yang lain.`;
   }
   endClassic(won, g) {
     $('endTitle').textContent = won ? 'Subuh telah tiba' : 'Rumah kemasukan hantu';

@@ -24,7 +24,7 @@
     </div>
     <p id="role"></p>
     <div id="monk" hidden><p id="target" role="status" hidden></p><button id="aura" type="button" title="Perlambat hantu di jalur target (Spasi)"><b>Aura Penenang</b><span id="auraTime">Spasi</span><i id="auraCool"></i></button></div>
-    <div id="progress"><span id="wave">Persiapan</span><div id="bar" role="progressbar" aria-label="Hantu diusir" aria-valuemin="0" aria-valuemax="100"><div id="fill"></div></div><div id="guards"><div id="ustad" hidden></div><div id="biksu" hidden>Biksu [SEA - Tarik Garis]</div><div id="fog" hidden></div><div id="race" hidden></div><div id="crew" hidden><span></span><span></span></div><div id="ping" hidden>Ping ...</div></div></div>
+    <div id="progress"><span id="wave">Persiapan</span><div id="bar" role="progressbar" aria-label="Hantu diusir" aria-valuemin="0" aria-valuemax="100"><div id="fill"></div></div><div id="boss" hidden><span id="bossName"></span><div><div id="bossFill"></div></div></div><div id="guards"><div id="ustad" hidden></div><div id="biksu" hidden>Biksu [SEA - Tarik Garis]</div><div id="fog" hidden></div><div id="race" hidden></div><div id="crew" hidden><span></span><span></span></div><div id="ping" hidden>Ping ...</div></div></div>
     <div id="clock" role="timer" aria-label="Sisa waktu" hidden></div>
     <p id="hint" role="status"></p>
     <div id="notice" aria-live="polite"><strong id="noticeTitle"></strong><span id="noticeSub"></span></div>
@@ -43,8 +43,9 @@
       <div id="modes">
         <section>
           <h2>Jaga Malam</h2><h3>Main sebagai penjaga</h3>
-          <p>Tanam pertahanan dan tahan empat gelombang hantu sebelum mereka mencapai rumah. Ustad dan Biksu akan membantu.</p>
-          <button id="play" class="big" type="button">Mulai Jaga</button>
+          <p>Tanam pertahanan dan tahan gelombang hantu sebelum mereka mencapai rumah. Ustad dan Biksu akan membantu.</p>
+          <div class="pair"><button id="campaign" class="stage night" type="button"><b>Kampanye</b><span id="campaignInfo"></span></button>
+          <button id="play" class="stage night" type="button"><b>Main Cepat</b><span>Satu malam, empat wave</span></button></div>
         </section>
         <section>
           <h2>Bebaskan Raja Hantu</h2><h3>Main sebagai penyerang</h3>
@@ -64,6 +65,16 @@
         <li><b>Angka 1, 2, 3...</b> memilih kartu, <b>R</b> reset kamera, <b>P</b> jeda</li>
       </ul>
       <p id="stats"><span id="plays"></span><span id="lastPlayed"></span></p>
+    </div>
+  </section>
+  <section id="map" class="screen" hidden>
+    <div class="label wide">
+      <h2>Kampanye Jaga Malam</h2>
+      <ol id="path"></ol>
+      <h3 id="mapTitle"></h3><p id="mapInfo"></p>
+      <ul id="mapGoals" class="goals"></ul>
+      <button id="mapStart" class="big" type="button">Mulai Jaga</button>
+      <button id="mapBack" class="link" type="button">Menu Utama</button>
     </div>
   </section>
   <section id="lobby" class="screen" hidden>
@@ -106,7 +117,7 @@
       <button id="infoClose" class="big" type="button">Tutup</button>
     </div>
   </section>
-  <section id="end" class="screen" hidden><div class="label"><h2 id="endTitle"></h2><p id="endText"></p><p id="rematch" role="status"></p><button id="next" class="big" type="button" hidden>Stage Berikutnya</button> <button id="again" class="big" type="button">Main Lagi</button><button id="toMenu" class="link" type="button">Menu Utama</button></div></section>
+  <section id="end" class="screen" hidden><div class="label"><h2 id="endTitle"></h2><p id="endText"></p><ul id="endGoals" class="goals" hidden></ul><p id="rematch" role="status"></p><button id="next" class="big" type="button" hidden>Stage Berikutnya</button> <button id="again" class="big" type="button">Main Lagi</button><button id="toMap" class="link" type="button" hidden>Peta Stage</button><button id="toMenu" class="link" type="button">Menu Utama</button></div></section>
 
   <div id="link" role="alert" hidden><span id="linkText"></span></div>
 

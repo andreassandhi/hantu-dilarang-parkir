@@ -53,7 +53,7 @@ export const GHOSTS = {
 // ---------- Evolusi hantu ----------
 // Dua hantu sejenis dan setingkat yang berdekatan di satu baris melebur menjadi satu hantu
 // setingkat lebih tinggi. distance dalam satuan dunia, fromWave = wave pertama evolusi berlaku di
-// Jaga Malam (mode lain selalu), rest = jeda detik sebelum hantu yang sama bisa melebur lagi.
+// Main Cepat (mode lain selalu), rest = jeda detik sebelum hantu yang sama bisa melebur lagi.
 // heal = porsi HP yang hilang yang terisi saat melebur (0 = hanya jumlah sisa HP, 1 = penuh).
 export const MERGE = { distance: 1.1, fromWave: 3, rest: 0.6, heal: 1 };
 // steady: kebal perlambatan Kendi Tanah. Perlambatan dari Ustad dan Biksu tetap berlaku.
@@ -162,3 +162,64 @@ export const MODES = {
 };
 // Aura Penenang milik Biksu: semua hantu di jalur target dan jalur sebelahnya melambat.
 export const AURA = { cooldown: 12, slow: 3, width: TILE * 1.3 };
+
+// ---------- Kampanye Jaga Malam ----------
+// units = kartu yang tersedia, rows = jalur yang dilewati hantu, ustad/biksu = wave kedatangan
+// (0 = tidak datang), merge = wave pertama evolusi berlaku, fog = kabut menutup sisi kanan.
+// 'genderuwo:3' di boss atau late berarti hantu itu datang sudah berevolusi ke Lv.3.
+// goals = syarat bintang kedua dan ketiga; bintang pertama selalu untuk menang.
+const EVERY_ROW = [0, 1, 2, 3, 4];
+export const QUICK = { name: 'Main Cepat', units: UNIT_ORDER, rows: EVERY_ROW, energy: START_ENERGY, prep: PREP_TIME, sky: SKY_ORB_INTERVAL, ustad: USTAD.wave, biksu: BIKSU.wave, merge: MERGE.fromWave, fog: false, waves: WAVES };
+const night = (o) => ({ ...QUICK, ustad: 0, biksu: 0, merge: 0, ...o });
+const LOST = (n) => ({ kind: 'lost', max: n, text: n ? `Paling banyak ${n} tanaman hancur` : 'Tidak ada tanaman yang hancur' });
+const NO_BANG = { kind: 'petasan', max: 0, text: 'Menang tanpa Petasan Banting' };
+export const NIGHTS = [
+  night({
+    name: 'Ronda Pertama', fresh: 'Bunga Melati dan Bambu Runcing', intro: 'Tanam Bunga Melati dulu, lalu Bambu Runcing di jalur Pocong',
+    units: ['melati', 'bambu'], rows: [1, 2, 3], prep: 16, goals: [LOST(1), LOST(0)],
+    waves: [
+      { title: 'Pocong Lewat', gap: 9, list: { pocong: 4 }, boss: [], late: [] },
+      { title: 'Rombongan Pocong', gap: 4.5, list: { pocong: 8 }, boss: [], late: [] },
+    ],
+  }),
+  night({
+    name: 'Tuyul Masuk Kampung', fresh: 'Bawang Merah', intro: 'Tuyul berlari cepat. Tahan mereka dengan Bawang Merah',
+    units: ['melati', 'bambu', 'bawang'], goals: [LOST(2), LOST(0)],
+    waves: [
+      { title: 'Pengintai Kecil', gap: 8, list: { pocong: 2, tuyul: 2 }, boss: [], late: [] },
+      { title: 'Lari Malam', gap: 4.5, list: { pocong: 4, tuyul: 5 }, boss: [], late: [] },
+      { title: 'Serbuan Tuyul', gap: 2.8, list: { pocong: 6, tuyul: 7 }, boss: [], late: ['tuyul', 'tuyul', 'tuyul'] },
+    ],
+  }),
+  night({
+    name: 'Selepas Isya', fresh: 'Kendi Tanah dan Ustad', intro: 'Kendi Tanah memperlambat hantu. Ustad datang di wave kedua',
+    units: ['melati', 'bambu', 'bawang', 'kendi'], ustad: 2, goals: [LOST(2), LOST(0)],
+    waves: [
+      { title: 'Suara dari Pohon', gap: 7.5, list: { pocong: 4, kuntilanak: 1 }, boss: [], late: [] },
+      { title: 'Ustad Turun Tangan', gap: 4, list: { pocong: 4, tuyul: 3, kuntilanak: 4 }, boss: [], late: [] },
+      { title: 'Langkah Berat', gap: 3, list: { pocong: 5, tuyul: 4, kuntilanak: 5 }, boss: ['genderuwo', 'genderuwo'], late: [] },
+    ],
+  }),
+  night({
+    name: 'Malam Berkabut', fresh: 'Petasan Banting dan kabut', intro: 'Hantu di balik kabut baru terlihat saat sudah dekat',
+    ustad: 2, prep: 26, energy: 225, fog: true, goals: [LOST(2), NO_BANG],
+    waves: [
+      { title: 'Kabut Turun', gap: 9, list: { pocong: 5, kuntilanak: 1 }, boss: [], late: [] },
+      { title: 'Keranda Terbang', gap: 3.8, list: { pocong: 4, tuyul: 3, kuntilanak: 3, lampor: 2 }, boss: [], late: [] },
+      { title: 'Bayangan Hijau', gap: 2.9, list: { pocong: 4, tuyul: 4, kuntilanak: 4, kolorijo: 3, lampor: 2 }, boss: ['genderuwo'], late: ['kolorijo', 'kolorijo'] },
+    ],
+  }),
+  night({
+    name: 'Jumat Kliwon', fresh: 'Evolusi hantu dan mini boss', intro: 'Dua hantu sejenis yang berdekatan akan melebur jadi lebih kuat',
+    ustad: 2, merge: 1, goals: [LOST(3), NO_BANG],
+    waves: [
+      { title: 'Berpasangan', gap: 5.5, list: { pocong: 6, kuntilanak: 2 }, boss: [], late: [] },
+      { title: 'Api dan Bayangan', gap: 2.8, list: { pocong: 5, tuyul: 4, banaspati: 4, palasik: 4 }, boss: [], late: [] },
+      { title: 'Makin Rapat', gap: 2.1, list: { pocong: 6, kuntilanak: 6, kolorijo: 4, lampor: 3 }, boss: ['genderuwo', 'genderuwo'], late: [] },
+      { title: 'Raksasa Kliwon', gap: 1.9, list: { pocong: 6, tuyul: 5, kuntilanak: 5, banaspati: 4, kolorijo: 3 }, boss: ['genderuwo:3'], late: ['kuntilanak', 'kuntilanak', 'kolorijo', 'kolorijo'] },
+    ],
+  }),
+];
+// Tampil di peta sebagai stage yang belum bisa dimainkan.
+export const NIGHTS_SOON = ['Tamu dari Seberang', 'Musim Hujan', 'Kuburan Keramat', 'Pasukan Gabungan', 'Malam Raja Hantu'];
+export const FOG_X = 2.6; // hantu di kanan garis ini masih tersembunyi di dalam kabut
