@@ -356,7 +356,7 @@ export function createUstadModel() {
   ]), 'paint', body);
 
   const R = 0.37, head = pivot(body, [0, 1.2, 0]), c = [0, 0.36, 0];
-  const f = face(R, c, { skin, mouth: 'frown', brow: beard });
+  const f = face(R, c, { skin, mouth: 'warm', brow: beard, calm: true, blush: 0xd4806a });
   const on = (x, y, l = 0) => { const q = surf(R)(x, y, l); return [q[0] + c[0], q[1] + c[1], q[2] + c[2]]; };
   mesh(paint('ustadFace', () => [
     ...f.head,
@@ -366,7 +366,7 @@ export function createUstadModel() {
       at(new THREE.SphereGeometry(R * 1.015, 24, 8, 0, PI, 2.22, PI - 2.22), [c[0], c[1], c[2]]),
       ...[-1, 1].map((k) => lock([on(k * 0.96, 0.12, -0.03), on(k * 0.86, -0.3, -0.02), on(k * 0.6, -0.66, -0.01), on(k * 0.25, -0.8, 0)], 0.05, 0.085, 14, 0.7)),
       dot(on(0, -0.86, -0.04), [R * 0.34, R * 0.24, R * 0.2]),
-      ...[-1, 1].map((k) => lock([on(0.02 * k, -0.4, 0.07), on(0.2 * k, -0.45, 0.08), on(0.34 * k, -0.66, 0.04)], 0.034, 0.012, 8)),
+      ...[-1, 1].map((k) => lock([on(0.02 * k, -0.38, 0.07), on(0.22 * k, -0.37, 0.09), on(0.42 * k, -0.48, 0.05)], 0.028, 0.01, 8)),
       at(new THREE.SphereGeometry(R * 1.04, 18, 9, PI, PI, 0.6, 1.55), [0, c[1], -0.02]),
     ]],
     [white, [at(cyl(R * 0.8, R * 0.95, R * 0.66, 24), [0, c[1] + R * 0.88, -0.02], [-0.1, 0, 0]), dot([0, c[1] + R * 1.2, -0.05], [R * 0.79, R * 0.1, R * 0.79])]],
@@ -415,7 +415,7 @@ export function createBiksuModel() {
   ]), 'paint', body);
 
   const R = 0.37, head = pivot(body, [0, 1.2, 0]), c = [0, 0.36, 0];
-  const f = face(R, c, { skin, mouth: 'frown', brow: 0x3a2418 });
+  const f = face(R, c, { skin, mouth: 'warm', brow: 0x3a2418, calm: true, blush: 0xe08c74 });
   mesh(paint('biksuFace', () => [
     ...f.head,
     [skin, [-1, 1].map((k) => dot([k * R * 1.01, c[1] - 0.02, 0], [0.06, 0.1, 0.07]))],
@@ -659,13 +659,20 @@ const dot = (p, s) => ball(p, s, 9, 7);
 const surf = (R) => (x, y, lift = 0) => [x * R, y * R, Math.sqrt(Math.max(0.02, 1 - x * x - y * y)) * R * 0.96 + lift * R];
 // Wajah hemat: kepala, alis, mulut (satu geometri) dan mata (geometri terpisah agar bisa membara).
 // mouth: smile | frown | open | grit. sides memilih mata yang digambar, socket memberi lingkar gelap.
-function face(R, c, { skin, iris = 0x2a1a14, white = 0xf6f0e4, brow = 0x2a1a14, mouth = 'smile', fangs = false, blush = 0, sides = [-1, 1], socket = 0 }) {
+function face(R, c, { skin, iris = 0x2a1a14, white = 0xf6f0e4, brow = 0x2a1a14, mouth = 'smile', fangs = false, blush = 0, sides = [-1, 1], socket = 0, calm = false }) {
   const on = surf(R), at3 = (k, x, y, l) => { const q = on(k * x, y, l); return [q[0] + c[0], q[1] + c[1], q[2] + c[2]]; };
   const lip = mouth === 'grit' ? [[0x4a1a1a, [dot(at3(1, 0, -0.51, -0.01), [R * 0.24, R * 0.11, R * 0.06])]], [0xfaf4e4, [dot(at3(1, 0, -0.5, 0.04), [R * 0.19, R * 0.045, R * 0.03])]]]
     : mouth === 'open' ? [[0x4a1a1a, [dot(at3(1, 0, -0.5, -0.01), [R * 0.2, R * 0.13, R * 0.08])]]]
+      // senyum lebar: deretan gigi di atas bibir bawah yang melengkung
+      : mouth === 'warm' ? [
+        [0xfaf4e8, [lock([at3(1, -0.2, -0.53, 0.075), at3(1, 0, -0.58, 0.1), at3(1, 0.2, -0.53, 0.075)], R * 0.034, R * 0.034, 12)]],
+        [0xa8463c, [lock([at3(1, -0.28, -0.47, 0.06), at3(1, -0.15, -0.6, 0.08), at3(1, 0, -0.64, 0.1), at3(1, 0.15, -0.6, 0.08), at3(1, 0.28, -0.47, 0.06)], R * 0.028, R * 0.028, 18)]]]
       : [[0x5a1c1c, [at(tor(R * 0.12, R * 0.028, 10, PI * 0.8), at3(1, 0, mouth === 'frown' ? -0.56 : -0.45, 0.03), [0, 0, mouth === 'frown' ? PI * 0.1 : PI * 1.1])]]];
   const head = [[skin, [dot(c, [R, R * 0.95, R * 0.95]), dot(at3(1, 0, -0.26, 0), [R * 0.06, R * 0.05, R * 0.05])]],
-    [brow, sides.map((k) => seg(at3(k, 0.14, 0.12, 0.08), at3(k, 0.56, 0.28, 0.06), R * 0.045, R * 0.025, 5))], ...lip];
+    [brow, calm
+      // alis teduh: melengkung lembut, tidak menukik ke tengah
+      ? sides.map((k) => lock([at3(k, 0.2, 0.23, 0.07), at3(k, 0.38, 0.28, 0.08), at3(k, 0.57, 0.22, 0.06)], R * 0.026, R * 0.02, 10))
+      : sides.map((k) => seg(at3(k, 0.14, 0.12, 0.08), at3(k, 0.56, 0.28, 0.06), R * 0.045, R * 0.025, 5))], ...lip];
   if (fangs) head.push([0xfaf2dc, [-1, 1].map((k) => at(cone(R * 0.05, R * 0.17, 5), at3(k, 0.11, -0.46, 0.1), [PI, 0, 0]))]);
   if (blush) head.push([blush, [-1, 1].map((k) => dot(at3(k, 0.6, -0.3, -0.005), [R * 0.11, R * 0.06, R * 0.04]))]);
   const eyes = [[white, sides.map((k) => dot(at3(k, 0.38, -0.07, 0.0), [R * 0.2, R * 0.19, R * 0.09]))]];
