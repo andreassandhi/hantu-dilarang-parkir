@@ -1589,7 +1589,7 @@ export function createEnvironment() {
 
   // halaman luar
   const ground = mesh(bake('ground', () => [at(new THREE.PlaneGeometry(120, 120), [0, -0.12, 0], [-PI / 2, 0, 0])]), mat('soil').clone(), group);
-  for (const k of ['map', 'bumpMap', 'roughnessMap']) { ground.material[k] = ground.material[k].clone(); ground.material[k].repeat.set(26, 26); }
+  for (const k of ['map', 'normalMap', 'roughnessMap']) if (ground.material[k]) { ground.material[k] = ground.material[k].clone(); ground.material[k].repeat.set(26, 26); }
   ground.material.color.set(0x949e8a);
   ground.castShadow = false;
   mesh(bake('bed', () => [at(box(COLS * TILE + 1.3, 0.2, ROWS * TILE + 1.3), [0, -0.1, 0])]), 'soil', group).castShadow = false;
