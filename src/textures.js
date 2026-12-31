@@ -64,6 +64,27 @@ function build(size, repeat, shade, strokes) {
   ctx.forEach((c, k) => c.putImageData(img[k], 0, 0));
   strokes?.(ctx[0], ctx[1], size);
 
+  // Bangun tangent-space normalMap dari kanal tinggi (Sobel) untuk pantulan PBR + HDRI yang tajam
+  const hData = ctx[1].getImageData(0, 0, size, size).data;
+  const nCanvas = make(), nCtx = nCanvas.getContext('2d'), nImg = nCtx.createImageData(size, size);
+  const sampleH = (x, y) => hData[(((y + size) % size) * size + ((x + size) % size)) * 4] / 255;
+  const strength = 2.4;
+  for (let y = 0, i = 0; y < size; y++) for (let x = 0; x < size; x++, i += 4) {
+    const tl = sampleH(x - 1, y - 1), t = sampleH(x, y - 1), tr = sampleH(x + 1, y - 1);
+    const l = sampleH(x - 1, y), r = sampleH(x + 1, y);
+    const bl = sampleH(x - 1, y + 1), b = sampleH(x, y + 1), br = sampleH(x + 1, y + 1);
+    const dx = ((tr + 2 * r + br) - (tl + 2 * l + bl)) * strength;
+    const dy = ((bl + 2 * b + br) - (tl + 2 * t + tr)) * strength;
+    const inv = 1 / Math.hypot(dx, dy, 1);
+    nImg.data.set([
+      clamp01((-dx * inv) * 0.5 + 0.5) * 255,
+      clamp01((-dy * inv) * 0.5 + 0.5) * 255,
+      clamp01((inv) * 0.5 + 0.5) * 255,
+      255,
+    ], i);
+  }
+  nCtx.putImageData(nImg, 0, 0);
+
   const tex = (canvas, isColor) => {
     const t = new THREE.CanvasTexture(canvas);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -72,7 +93,7 @@ function build(size, repeat, shade, strokes) {
     if (isColor) t.colorSpace = THREE.SRGBColorSpace;
     return t;
   };
-  return { map: tex(color, true), bumpMap: tex(height), roughnessMap: tex(rough) };
+  return { map: tex(color, true), normalMap: tex(nCanvas), bumpMap: tex(height), roughnessMap: tex(rough) };
 }
 
 function grass(dark, light, seed) {

@@ -4,6 +4,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { FXAAPass } from 'three/examples/jsm/postprocessing/FXAAPass.js';
 import { createEnvironment, createUnit, createGhost, createProjectile, createOrb, createUstadModel, createBiksuModel, createRope, createKnot, createTargetRing, createGhostKingSealModel, createTierAura, createFogBank, createRain, createGrave, createIncense } from './models.js';
 import { Effects } from './effects.js';
@@ -107,9 +108,10 @@ export class Game {
     moon.shadow.bias = -0.0004; moon.shadow.normalBias = 0.03;
     s.add(moon);
     // cahaya hangat dari arah teras supaya ekspresi Ustad, Biksu, dan hantu chibi terbaca cerah
-    const fill = new THREE.DirectionalLight(0xffcf8a, 1.15);
+    const fill = new THREE.DirectionalLight(0xffcf8a, 1.05);
     fill.position.set(-12, 7, 10);
     s.add(fill);
+    this.setupHDRI();
 
     this.env = createEnvironment();
     s.add(this.env.group);
@@ -152,11 +154,99 @@ export class Game {
     const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: QUALITY[this.quality].samples });
     this.composer = new EffectComposer(this.renderer, target);
     this.composer.addPass(new RenderPass(s, this.camera));
-    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.48, 0.45, 0.82);
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.42, 0.45, 0.86);
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
+    // Motion Blur berbasis kecepatan kamera & guncangan aksi
+    this.motionBlurPass = new ShaderPass({
+      uniforms: { tDiffuse: { value: null }, uVelocity: { value: new THREE.Vector2(0, 0) } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `
+        uniform sampler2D tDiffuse; uniform vec2 uVelocity;
+        varying vec2 vUv;
+        void main() {
+          float spd = length(uVelocity);
+          if (spd < 0.0004) { gl_FragColor = texture2D(tDiffuse, vUv); return; }
+          vec4 acc = vec4(0.0);
+          const int SAMPLES = 7;
+          for (int i = 0; i < SAMPLES; i++) {
+            float f = (float(i) / float(SAMPLES - 1)) - 0.5;
+            acc += texture2D(tDiffuse, clamp(vUv + uVelocity * f, 0.001, 0.999));
+          }
+          gl_FragColor = acc / float(SAMPLES);
+        }`,
+    });
+    this.composer.addPass(this.motionBlurPass);
+    // Color Grading bergaya poster korek api retro Indonesia: sorotan hangat emas, bayangan biru tinta, kontras filmik
+    this.colorGradePass = new ShaderPass({
+      uniforms: { tDiffuse: { value: null }, uTime: { value: 0 } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `
+        uniform sampler2D tDiffuse; uniform float uTime;
+        varying vec2 vUv;
+        void main() {
+          vec4 tex = texture2D(tDiffuse, vUv);
+          vec3 col = tex.rgb;
+          // Filmic S-curve lembut
+          col = mix(col, col * col * (3.0 - 2.0 * col), 0.22);
+          // Split-toning: bayangan biru malam hangat, sorotan krem-emas lentera
+          float luma = dot(col, vec3(0.299, 0.587, 0.114));
+          vec3 shadowTint = vec3(0.09, 0.14, 0.27);
+          vec3 hiTint = vec3(1.06, 0.98, 0.86);
+          col = mix(col * mix(vec3(1.0), shadowTint * 4.2, (1.0 - smoothstep(0.0, 0.42, luma)) * 0.18), col * hiTint, smoothstep(0.45, 1.0, luma) * 0.22);
+          // Vibrance lembut agar Ustad, Biksu, tanaman, dan hantu chibi lebih hidup
+          float avg = (col.r + col.g + col.b) / 3.0;
+          col = mix(vec3(avg), col, 1.12);
+          // Vignette tepi halus + micro film grain retro
+          vec2 d = vUv - 0.5;
+          float vig = 1.0 - dot(d, d) * 0.42;
+          float grain = (fract(sin(dot(vUv * 600.0 + uTime * 3.1, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.014;
+          col = clamp(col * vig + grain, 0.0, 1.0);
+          gl_FragColor = vec4(col, tex.a);
+        }`,
+    });
+    this.composer.addPass(this.colorGradePass);
     this.fxaaPass = new FXAAPass();
     this.composer.addPass(this.fxaaPass);
+    this.prevCamPos = new THREE.Vector3();
+    this.prevCamTarget = new THREE.Vector3();
+    this.blurVel = new THREE.Vector2();
+  }
+
+  // HDRI Lighting prosedural via PMREMGenerator: langit malam nila, bulan emas terang, & pantulan hangat teras
+  setupHDRI() {
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    pmrem.compileEquirectangularShader();
+    const env = new THREE.Scene();
+    const sky = new THREE.Mesh(
+      new THREE.SphereGeometry(20, 24, 16),
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        vertexShader: 'varying vec3 vPos; void main() { vPos = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `
+          varying vec3 vPos;
+          void main() {
+            float y = vPos.y;
+            vec3 zenith = vec3(0.09, 0.16, 0.34);
+            vec3 horizon = vec3(0.18, 0.24, 0.38);
+            vec3 ground = vec3(0.16, 0.12, 0.09);
+            vec3 col = y > 0.0 ? mix(horizon, zenith, pow(y, 0.65)) : mix(horizon, ground, pow(-y, 0.5));
+            // Hotspot HDR bulan krem-emas
+            vec3 moonDir = normalize(vec3(0.32, 0.48, -0.82));
+            col += vec3(4.5, 4.0, 3.0) * pow(max(0.0, dot(vPos, moonDir)), 26.0);
+            // Hotspot HDR pantulan hangat lentera teras rumah (-X)
+            vec3 porchDir = normalize(vec3(-0.92, 0.16, 0.22));
+            col += vec3(3.4, 2.0, 0.9) * pow(max(0.0, dot(vPos, porchDir)), 7.0);
+            gl_FragColor = vec4(col, 1.0);
+          }`,
+      })
+    );
+    env.add(sky);
+    const rt = pmrem.fromScene(env, 0.04);
+    this.scene.environment = rt.texture;
+    this.scene.environmentIntensity = 0.85;
+    sky.geometry.dispose(); sky.material.dispose();
+    pmrem.dispose();
   }
 
   setupControls() {
@@ -1420,6 +1510,20 @@ export class Game {
     // guncangan hanya offset sesaat, dikembalikan setelah render agar kamera tidak bergeser
     const s = this.fx.shake ** 2 * 0.45, t = this.time;
     const ox = sin(t * 71) * s, oy = sin(t * 93 + 1) * s;
+    // Hitung vektor kecepatan kamera + guncangan untuk Motion Blur & perbarui waktu Color Grading
+    if (this.prevCamPos.lengthSq() > 0) {
+      const dx = (this.camera.position.x - this.prevCamPos.x) + (this.controls.target.x - this.prevCamTarget.x) * 0.5;
+      const dy = (this.camera.position.y - this.prevCamPos.y) + (this.camera.position.z - this.prevCamPos.z) * 0.35;
+      const shakeKick = this.fx.shake * 0.018;
+      const tx = Math.max(-0.024, Math.min(0.024, dx * 0.012 + sin(t * 71) * shakeKick));
+      const ty = Math.max(-0.024, Math.min(0.024, dy * 0.012 + sin(t * 93) * shakeKick));
+      this.blurVel.x += (tx - this.blurVel.x) * 0.35;
+      this.blurVel.y += (ty - this.blurVel.y) * 0.35;
+      this.motionBlurPass.uniforms.uVelocity.value.copy(this.blurVel);
+    }
+    this.prevCamPos.copy(this.camera.position);
+    this.prevCamTarget.copy(this.controls.target);
+    this.colorGradePass.uniforms.uTime.value = t;
     this.camera.position.x += ox; this.camera.position.y += oy;
     this.odd = !this.odd;
     this.renderer.shadowMap.needsUpdate = this.odd;

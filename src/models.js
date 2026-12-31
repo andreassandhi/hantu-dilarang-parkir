@@ -56,7 +56,41 @@ const leaf = (w, l, bend, sx = 4, sy = 10) => reshape(new THREE.PlaneGeometry(1,
 });
 
 // ---------- Material ----------
-const std = (tex, o = {}) => new THREE.MeshStandardMaterial({ ...(tex ? pbr(tex) : {}), bumpScale: 1.5, ...o });
+const windUniforms = [];
+const volUniforms = [];
+const std = (tex, o = {}) => {
+  const maps = tex ? pbr(tex) : {};
+  const { bumpScale, ...rest } = o;
+  const ns = bumpScale ? Math.min(1.8, bumpScale * 0.35) : 0.85;
+  return new THREE.MeshStandardMaterial({
+    ...(tex ? { map: maps.map, normalMap: maps.normalMap, roughnessMap: maps.roughnessMap, normalScale: new THREE.Vector2(ns, ns) } : {}),
+    envMapIntensity: 1.05,
+    ...rest,
+  });
+};
+// Material PBR dengan goyangan angin langsung di vertex shader GPU (untuk GPU Instancing dedaunan/rumput)
+function windMat(tex, o = {}, swayAmp = 0.14) {
+  const m = std(tex, o);
+  m.onBeforeCompile = (shader) => {
+    const u = { value: 0 };
+    windUniforms.push(u);
+    shader.uniforms.uWindTime = u;
+    shader.uniforms.uWindAmp = { value: swayAmp };
+    shader.vertexShader = 'uniform float uWindTime;\nuniform float uWindAmp;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      vec4 wp = vec4(transformed, 1.0);
+      #ifdef USE_INSTANCING
+        wp = instanceMatrix * wp;
+      #endif
+      float hFactor = clamp(position.y, 0.0, 2.5);
+      float wPhase = uWindTime * 2.1 + wp.x * 0.55 + wp.z * 0.45;
+      transformed.x += sin(wPhase) * uWindAmp * hFactor;
+      transformed.z += cos(wPhase * 0.83) * uWindAmp * 0.65 * hFactor;`
+    );
+  };
+  return m;
+}
 const glow = (color, intensity, base = 0x000000) => {
   const m = new THREE.MeshStandardMaterial({ color: base, emissive: color, emissiveIntensity: intensity, roughness: 0.6 });
   m.userData.glow = true;
@@ -87,18 +121,22 @@ const MATS = {
   stone: () => std('stone', { bumpScale: 2 }),
   wood: () => std('wood'),
   woodDark: () => std('wood', { color: 0x8a6a55 }),
-  bamboo: () => std('bamboo'),
+  bamboo: () => new THREE.MeshPhysicalMaterial({ ...pbr('bamboo'), normalScale: new THREE.Vector2(0.85, 0.85), clearcoat: 0.35, clearcoatRoughness: 0.38, envMapIntensity: 1.15 }),
   bambooDry: () => std('bamboo', { color: 0xc9a672 }),
   cloth: () => std('cloth', { side: THREE.DoubleSide, bumpScale: 3, color: 0xf4f0e6 }),
   dress: () => std('cloth', { side: THREE.DoubleSide, bumpScale: 3, color: 0xf0f3f6 }),
-  clay: () => std('clay', { bumpScale: 2, side: THREE.DoubleSide }),
+  clay: () => new THREE.MeshPhysicalMaterial({ ...pbr('clay'), normalScale: new THREE.Vector2(0.95, 0.95), clearcoat: 0.28, clearcoatRoughness: 0.45, envMapIntensity: 1.1, side: THREE.DoubleSide }),
   clayPlain: () => std('clay', { bumpScale: 1, color: 0xffd9bd }),
-  onion: () => new THREE.MeshPhysicalMaterial({ ...pbr('onion'), bumpScale: 1, clearcoat: 0.7, clearcoatRoughness: 0.25 }),
-  onionLayer: () => new THREE.MeshPhysicalMaterial({ ...pbr('onion'), bumpScale: 1, color: 0xffc6d6, clearcoat: 0.5, clearcoatRoughness: 0.3, side: THREE.DoubleSide }),
+  onion: () => new THREE.MeshPhysicalMaterial({ ...pbr('onion'), normalScale: new THREE.Vector2(0.65, 0.65), clearcoat: 0.8, clearcoatRoughness: 0.2, envMapIntensity: 1.35 }),
+  onionLayer: () => new THREE.MeshPhysicalMaterial({ ...pbr('onion'), normalScale: new THREE.Vector2(0.65, 0.65), color: 0xffc6d6, clearcoat: 0.55, clearcoatRoughness: 0.28, envMapIntensity: 1.2, side: THREE.DoubleSide }),
   fur: () => std('fur', { bumpScale: 5, color: 0xffe6d8, emissive: 0x0d0808 }),
-  roof: () => std('roof', { bumpScale: 4, side: THREE.DoubleSide }),
+  roof: () => new THREE.MeshPhysicalMaterial({ ...pbr('roof'), normalScale: new THREE.Vector2(1.2, 1.2), clearcoat: 0.22, clearcoatRoughness: 0.5, envMapIntensity: 1.15, side: THREE.DoubleSide }),
   leaf: () => std('leaf', { side: THREE.DoubleSide }),
   leafDark: () => std('leaf', { side: THREE.DoubleSide, color: 0x6f8f78 }),
+  leafWind: () => windMat('leaf', { side: THREE.DoubleSide, color: 0x90ba84 }, 0.14),
+  fernWind: () => windMat('leaf', { side: THREE.DoubleSide, color: 0x669668 }, 0.18),
+  bambooWind: () => windMat('bamboo', { color: 0xaac46e }, 0.08),
+  wildFlower: () => windMat(null, { color: 0xfff3d4, roughness: 0.55, emissive: 0x3a2c12, emissiveIntensity: 0.35 }, 0.16),
   bark: () => std('bark', { bumpScale: 4 }),
   rope: () => std('bamboo', { color: 0x7a5c3a, roughness: 1 }),
   skinTuyul: () => std(null, { color: 0xaebfa6, roughness: 0.45, emissive: 0x11130f }),
@@ -118,8 +156,8 @@ const MATS = {
   pistil: () => glow(0xffb52e, 1.4, 0x8a5a10),
   orbCore: () => glow(0xffe08a, 2.2, 0x332200),
   orbHalo: () => { const m = new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }); m.userData.glow = true; return m; },
-  lamp: () => glow(0xffaa44, 5.2, 0x3a1c00),
-  windowWarm: () => glow(0xffbe5c, 1.45, 0x422408),
+  lamp: () => glow(0xffa842, 4.2, 0x3a1c00),
+  windowWarm: () => glow(0xffae4a, 0.65, 0x5c3412),
   spark: () => glow(0xffb040, 7, 0x000000),
   eyeRed: () => glow(0xff2408, 7, 0x100000),
   eyeDim: () => glow(0xffd9a0, 0.7, 0x000000),
@@ -1269,12 +1307,46 @@ export function createOrb() {
 // ---------- Lingkungan ----------
 function seeded(seed) { let n = seed; return () => (n = (n * 16807) % 2147483647) / 2147483647; }
 
-function instanced(geo, material, matrices, parent, shadow = true) {
+function instanced(geo, material, matrices, parent, shadow = true, colors = null) {
   const m = new THREE.InstancedMesh(geo, mat(material), matrices.length);
   matrices.forEach((x, i) => m.setMatrixAt(i, x));
+  if (colors) colors.forEach((c, i) => m.setColorAt(i, c));
   m.castShadow = shadow; m.receiveShadow = true;
   parent.add(m);
   return m;
+}
+// Kerucut cahaya volumetrik (god-ray / light cone) dengan Fresnel edge falloff & animasi debu di GPU
+function createVolumetricCone(rTop, rBot, h, color, opacity = 0.2) {
+  const uTime = { value: 0 };
+  volUniforms.push(uTime);
+  const geo = new THREE.CylinderGeometry(rTop, rBot, h, 24, 1, true);
+  geo.translate(0, -h / 2, 0);
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color(color) }, uOpacity: { value: opacity }, uTime },
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: `
+      varying vec2 vUv; varying vec3 vNormalV; varying vec3 vViewDir;
+      void main() {
+        vUv = uv;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vNormalV = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform vec3 uColor; uniform float uOpacity; uniform float uTime;
+      varying vec2 vUv; varying vec3 vNormalV; varying vec3 vViewDir;
+      void main() {
+        float fresnel = pow(abs(dot(normalize(vNormalV), normalize(vViewDir))), 1.75);
+        float vertical = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.88, vUv.y);
+        float shimmer = 0.86 + 0.14 * sin(vUv.y * 12.0 - uTime * 1.4 + vUv.x * 18.0);
+        float alpha = fresnel * vertical * shimmer * uOpacity;
+        gl_FragColor = vec4(uColor, alpha);
+      }`,
+  });
+  const meshObj = new THREE.Mesh(geo, m);
+  meshObj.renderOrder = 2;
+  return meshObj;
 }
 const matrix = (p, r = [0, 0, 0], s = [1, 1, 1]) => {
   dummy.position.set(...p); dummy.rotation.set(...r); dummy.scale.set(...s); dummy.updateMatrix();
@@ -1298,11 +1370,19 @@ function makeHouse(parent) {
   }), 'woodDark', g);
   mesh(bake('houseWall', () => [at(box(0.18, H, D - 0.4), [-0.4, 0.5 + H / 2, 0]), at(box(2.2, H, 0.18), [-1.5, 0.5 + H / 2, D / 2 - 0.2]), at(box(2.2, H, 0.18), [-1.5, 0.5 + H / 2, -D / 2 + 0.2])]), 'wood', g);
   mesh(bake('houseDoor', () => [at(box(0.1, 2.5, 1.7), [-0.27, 1.8, 0]), at(box(0.1, 1.2, 1.3), [-0.27, 2.2, -3.6]), at(box(0.1, 1.2, 1.3), [-0.27, 2.2, 3.6])]), 'bambooDry', g);
-  // cahaya hangat jendela rumah kampung agar teras terasa hidup dan akrab
+  // cahaya hangat jendela rumah kampung + kusen silang kayu agar hangat tapi tidak silau
   mesh(bake('houseWindowWarm', () => [
-    at(box(0.06, 0.94, 1.04), [-0.23, 2.2, -3.6]),
-    at(box(0.06, 0.94, 1.04), [-0.23, 2.2, 3.6]),
+    at(box(0.06, 0.92, 1.02), [-0.23, 2.2, -3.6]),
+    at(box(0.06, 0.92, 1.02), [-0.23, 2.2, 3.6]),
   ]), 'windowWarm', g, { shadow: false });
+  mesh(bake('houseWindowMullion', () => [
+    ...[-3.6, 3.6].flatMap((z) => [
+      at(box(0.09, 0.98, 0.08), [-0.21, 2.2, z]),
+      at(box(0.09, 0.08, 1.08), [-0.21, 2.2, z]),
+      at(box(0.1, 0.09, 1.16), [-0.21, 2.68, z]),
+      at(box(0.1, 0.09, 1.16), [-0.21, 1.72, z]),
+    ]),
+  ]), 'woodDark', g, { shadow: false });
   // atap limasan bertingkat dua
   const roof = (w, d, y0, y1, top) => {
     const a = w / 2, b = d / 2, c = a * top, e = b - (a - c);
@@ -1327,10 +1407,14 @@ function makeHouse(parent) {
       ...[0, 1, 2, 3, 4, 5].map((i) => at(cyl(0.016, 0.016, 0.46, 4), [cos((i * PI) / 3) * 0.2, -0.03, sin((i * PI) / 3) * 0.2])),
     ]), 'woodDark', l, { shadow: false });
     const flame = mesh(bake('lampFlame', () => [at(sph(0.13, 12, 10), [0, -0.04, 0], [0, 0, 0], [1, 1.35, 1])]), mat('lamp').clone(), l, { shadow: false });
-    const halo = new THREE.Sprite(aura(0xffaa44, 0.32));
-    halo.position.set(0, -0.04, 0); halo.scale.set(1.5, 1.5, 1);
+    const halo = new THREE.Sprite(aura(0xffaa44, 0.3));
+    halo.position.set(0, -0.04, 0); halo.scale.set(1.45, 1.45, 1);
     l.add(halo);
-    const light = new THREE.PointLight(0xffa44c, 42, 14.5, 1.65);
+    // Volumetric light cone dari lentera teras ke lantai kayu & Ustad
+    const coneVol = createVolumetricCone(0.24, 2.6, 3.6, 0xffb85c, 0.2);
+    coneVol.position.set(0.05, -0.08, 0);
+    l.add(coneVol);
+    const light = new THREE.PointLight(0xffa44c, 36, 14.5, 1.65);
     light.position.set(0.3, -0.1, 0);
     l.add(light);
     return { group: l, flame, halo, light, seed: z };
@@ -1376,28 +1460,73 @@ function makeFence(parent) {
   instanced(bake('fenceRail', () => [at(cyl(0.06, 0.06, 21, 8), [0, 0, 0], [0, 0, PI / 2])]), 'bambooDry', [0.45, 1.05].map((y) => matrix([-0.1, y, -6.28])), parent);
 }
 
-function makeFireflies(parent, count = 60) {
-  const base = [], pos = new Float32Array(count * 3), col = new Float32Array(count * 3);
+function makeGpuParticles(parent) {
+  // Sistem partikel 100% GPU (vertex shader): kunang-kunang, bara lentera, dan debu cahaya malam
+  const count = 420, rnd = seeded(4040);
+  const pos = new Float32Array(count * 3), seed = new Float32Array(count * 3), kind = new Float32Array(count), col = new Float32Array(count * 3);
+  const cFirefly = new THREE.Color(0xd8ff62), cEmber = new THREE.Color(0xffa642), cMote = new THREE.Color(0xcce2ff);
   for (let i = 0; i < count; i++) {
-    const front = random() < 0.3;
-    base.push({ x: random() * 32 - 15, y: 0.8 + random() * 3.6, z: front ? 6 + random() * 4 : -6 - random() * 7, s: random() * 100, v: 0.25 + random() * 0.4 });
+    const k = i < 200 ? 0 : i < 310 ? 1 : 2; // 0 = kunang-kunang, 1 = bara lentera/teras, 2 = debu cahaya bulan
+    kind[i] = k;
+    if (k === 0) {
+      const front = rnd() < 0.36;
+      pos[i * 3] = rnd() * 38 - 17; pos[i * 3 + 1] = 0.6 + rnd() * 3.8; pos[i * 3 + 2] = front ? 5.6 + rnd() * 7.5 : -6.2 - rnd() * 9.5;
+      cFirefly.toArray(col, i * 3);
+    } else if (k === 1) {
+      pos[i * 3] = -11.8 + rnd() * 4.5; pos[i * 3 + 1] = 0.5 + rnd() * 3.8; pos[i * 3 + 2] = (rnd() - 0.5) * 11.0;
+      cEmber.toArray(col, i * 3);
+    } else {
+      pos[i * 3] = rnd() * 34 - 14; pos[i * 3 + 1] = 0.4 + rnd() * 5.8; pos[i * 3 + 2] = (rnd() - 0.5) * 18.0;
+      cMote.toArray(col, i * 3);
+    }
+    seed[i * 3] = rnd() * 60; seed[i * 3 + 1] = 0.4 + rnd() * 0.9; seed[i * 3 + 2] = 0.5 + rnd() * 1.1;
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const points = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.3, map: dotTexture(), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-  points.frustumCulled = false;
-  parent.add(points);
-  return (t) => {
-    base.forEach((f, i) => {
-      pos[i * 3] = f.x + sin(t * f.v + f.s) * 1.6;
-      pos[i * 3 + 1] = f.y + sin(t * f.v * 1.7 + f.s * 2) * 0.6;
-      pos[i * 3 + 2] = f.z + cos(t * f.v * 0.8 + f.s) * 1.3;
-      const k = Math.pow(0.5 + 0.5 * sin(t * 1.6 + f.s * 5), 3) * 4;
-      col[i * 3] = 0.75 * k; col[i * 3 + 1] = k; col[i * 3 + 2] = 0.25 * k;
-    });
-    geo.attributes.position.needsUpdate = geo.attributes.color.needsUpdate = true;
-  };
+  geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 3));
+  geo.setAttribute('aKind', new THREE.BufferAttribute(kind, 1));
+  geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+  const uTime = { value: 0 };
+  const matP = new THREE.ShaderMaterial({
+    uniforms: { uTime, uMap: { value: dotTexture() } },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `
+      attribute vec3 aSeed; attribute float aKind; attribute vec3 aColor;
+      uniform float uTime;
+      varying vec3 vColor; varying float vAlpha;
+      void main() {
+        vec3 p = position;
+        float t = uTime * aSeed.y + aSeed.x;
+        if (aKind < 0.5) {
+          p.x += sin(t * 0.7) * 1.5; p.y += sin(t * 1.3) * 0.55; p.z += cos(t * 0.6) * 1.2;
+          vAlpha = pow(0.5 + 0.5 * sin(t * 2.1), 2.5) * 0.95;
+        } else if (aKind < 1.5) {
+          p.y = mod(p.y + uTime * (0.45 * aSeed.y) + aSeed.x, 4.6) + 0.35;
+          p.x += sin(t * 1.6) * 0.4; p.z += cos(t * 1.2) * 0.4;
+          vAlpha = (1.0 - smoothstep(3.2, 4.8, p.y)) * (0.45 + 0.4 * sin(t * 4.0));
+        } else {
+          p.x += sin(t * 0.35) * 0.9; p.y += cos(t * 0.45) * 0.4; p.z += sin(t * 0.28) * 0.8;
+          vAlpha = 0.28 + 0.22 * sin(t * 1.1);
+        }
+        vColor = aColor;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        float sz = (aKind < 0.5 ? 24.0 : aKind < 1.5 ? 16.0 : 12.0) * aSeed.z;
+        gl_PointSize = clamp(sz * (16.0 / max(1.0, -mv.z)), 2.0, 28.0);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform sampler2D uMap;
+      varying vec3 vColor; varying float vAlpha;
+      void main() {
+        vec4 tex = texture2D(uMap, gl_PointCoord);
+        if (tex.a * vAlpha < 0.01) discard;
+        gl_FragColor = vec4(vColor * (1.25 + tex.a * 0.5), tex.a * vAlpha);
+      }`,
+  });
+  const pts = new THREE.Points(geo, matP);
+  pts.frustumCulled = false;
+  parent.add(pts);
+  return (t) => { uTime.value = t; };
 }
 
 function makeKentongan(parent) {
@@ -1415,12 +1544,30 @@ function makeKentongan(parent) {
     at(cyl(0.14, 0.15, 0.72, 12), [0, -0.62, 0]),
     at(box(0.06, 0.36, 0.16), [0.11, -0.62, 0]),
   ]), 'bamboo', body);
-  // lentera kecil hangat di tiang ronda
+  // lentera kecil hangat + kerucut cahaya volumetrik di tiang ronda
   mesh(bake('rondaLamp', () => [at(sph(0.1, 10, 8), [-0.08, 1.78, 0.12])]), 'lamp', g, { shadow: false });
   const h = new THREE.Sprite(aura(0xffb44c, 0.28));
   h.position.set(-0.08, 1.78, 0.12); h.scale.set(1.2, 1.2, 1);
   g.add(h);
+  const vol = createVolumetricCone(0.14, 1.45, 2.1, 0xffb85c, 0.18);
+  vol.position.set(-0.08, 1.74, 0.12);
+  g.add(vol);
   return body;
+}
+
+function makeMoonBeams(parent) {
+  // Berkas cahaya bulan volumetrik menembus rimbun beringin dan halaman kampung
+  const beams = [
+    [2.8, 10.5, -8.5, 1.4, 4.6, 13.5, 0.11],
+    [8.2, 10.8, -5.2, 1.2, 4.0, 13.0, 0.08],
+    [-3.5, 10.2, -7.2, 1.1, 3.8, 12.5, 0.07],
+  ];
+  for (const [x, y, z, rt, rb, h, op] of beams) {
+    const b = createVolumetricCone(rt, rb, h, 0xd8e6ff, op);
+    b.position.set(x, y, z);
+    b.rotation.set(0.26, 0, 0.34);
+    parent.add(b);
+  }
 }
 
 function makeStars(parent, count = 85) {
@@ -1454,30 +1601,74 @@ export function createEnvironment() {
   instanced(tileGeo, 'grassA', tiles[0], group, false);
   instanced(tileGeo, 'grassB', tiles[1], group, false);
 
-  // batu kali di pinggir petak
-  const stones = [], hx = (COLS * TILE) / 2 + 0.45, hz = (ROWS * TILE) / 2 + 0.45;
-  const stone = (x, z) => { const s = 0.16 + rnd() * 0.18; stones.push(matrix([x + (rnd() - 0.5) * 0.25, 0.02, z + (rnd() - 0.5) * 0.25], [rnd() * 6, rnd() * 6, rnd() * 6], [s * 1.35, s * 0.8, s])); };
+  // batu kali & kerikil halaman (GPU Instancing dengan variasi warna alami)
+  const stones = [], stoneColors = [], hx = (COLS * TILE) / 2 + 0.45, hz = (ROWS * TILE) / 2 + 0.45;
+  const stone = (x, z, sc = 1) => {
+    const s = (0.16 + rnd() * 0.18) * sc;
+    stones.push(matrix([x + (rnd() - 0.5) * 0.25, 0.02, z + (rnd() - 0.5) * 0.25], [rnd() * 6, rnd() * 6, rnd() * 6], [s * 1.35, s * 0.8, s]));
+    const tint = 0.76 + rnd() * 0.36;
+    stoneColors.push(new THREE.Color(tint, tint * (0.98 + rnd() * 0.06), tint * 0.96));
+  };
   for (let x = -hx; x <= hx; x += 0.42) { stone(x, -hz); stone(x, hz); }
   for (let z = -hz; z <= hz; z += 0.5) if (Math.abs(z) > 1.4) stone(-hx, z);
-  for (let i = 0; i < 40; i++) { const a = rnd() * PI * 2, d = 9 + rnd() * 9; stone(cos(a) * d * 1.35, sin(a) * d); }
-  instanced(bake('riverStone', () => [at(new THREE.IcosahedronGeometry(1, 2))]), 'stone', stones, group);
-
-  // jumput rumput liar di luar petak
-  const tufts = [];
-  while (tufts.length < 170) {
-    const x = rnd() * 42 - 20, z = rnd() * 28 - 15;
-    if ((Math.abs(x) < hx + 0.4 && Math.abs(z) < hz + 0.4) || (x < -10 && Math.abs(z) < 7)) continue;
-    const s = 0.6 + rnd() * 0.9;
-    tufts.push(matrix([x, -0.12, z], [0, rnd() * 6, 0], [s, s, s]));
+  for (let i = 0; i < 180; i++) {
+    const x = rnd() * 44 - 20, z = rnd() * 32 - 16;
+    if ((Math.abs(x) < hx + 0.5 && Math.abs(z) < hz + 0.5) || (x < -10 && Math.abs(z) < 6.8)) continue;
+    stone(x, z, 0.45 + rnd() * 0.85);
   }
-  instanced(bake('tuft', () => [0, 1, 2, 3, 4, 5, 6].map((i) => at(leaf(0.08, 0.55, 0.7, 2, 4), [0, 0, 0], [0.15, i * 0.9, 0]))), 'leafDark', tufts, group, false);
+  instanced(bake('riverStone', () => [at(new THREE.IcosahedronGeometry(1, 2))]), 'stone', stones, group, true, stoneColors);
+
+  // GPU Instancing: 1.000+ rumpun rumput bergoyang angin + pakis + bunga liar + rumpun bambu latar
+  const tufts = [], tuftCols = [], ferns = [], fernCols = [], blooms = [], bambooClumps = [];
+  const inYard = (x, z) => (Math.abs(x) < hx + 0.45 && Math.abs(z) < hz + 0.45) || (x < -10.2 && Math.abs(z) < 6.8);
+  while (tufts.length < 950) {
+    const x = rnd() * 48 - 22, z = rnd() * 34 - 17;
+    if (inYard(x, z)) continue;
+    const s = 0.65 + rnd() * 1.15;
+    tufts.push(matrix([x, -0.12, z], [0, rnd() * 6.28, 0], [s, s * (0.85 + rnd() * 0.5), s]));
+    tuftCols.push(new THREE.Color().setHSL(0.28 + (rnd() - 0.5) * 0.08, 0.42 + rnd() * 0.18, 0.42 + rnd() * 0.24));
+  }
+  instanced(bake('tuft', () => [0, 1, 2, 3, 4, 5, 6].map((i) => at(leaf(0.09, 0.62, 0.72, 2, 4), [0, 0, 0], [0.18, i * 0.9, 0]))), 'leafWind', tufts, group, false, tuftCols);
+
+  while (ferns.length < 220) {
+    const x = rnd() * 46 - 21, z = rnd() * 32 - 16;
+    if (inYard(x, z)) continue;
+    const s = 0.75 + rnd() * 0.95;
+    ferns.push(matrix([x, -0.12, z], [0, rnd() * 6.28, 0], [s, s, s]));
+    fernCols.push(new THREE.Color().setHSL(0.32 + (rnd() - 0.5) * 0.06, 0.45 + rnd() * 0.15, 0.36 + rnd() * 0.2));
+  }
+  instanced(bake('fern', () => [0, 1, 2, 3, 4, 5].map((i) => at(leaf(0.24, 1.05, 1.0, 3, 5), [0, 0.04, 0], [0.35 + (i % 2) * 0.22, i * 1.05, 0]))), 'fernWind', ferns, group, false, fernCols);
+
+  while (blooms.length < 130) {
+    const x = rnd() * 40 - 18, z = rnd() * 28 - 14;
+    if (inYard(x, z)) continue;
+    const s = 0.6 + rnd() * 0.6;
+    blooms.push(matrix([x, 0.12 + rnd() * 0.14, z], [0, rnd() * 6.28, 0], [s, s, s]));
+  }
+  instanced(bake('wildBloom', () => [0, 1, 2, 3, 4].map((i) => at(sph(0.08, 6, 5), [cos(i * 1.25) * 0.12, 0.1, sin(i * 1.25) * 0.12], [0, 0, 0], [1, 0.5, 1]))), 'wildFlower', blooms, group, false);
+
+  // Rumpun bambu kampung di latar belakang & sisi luar
+  const clusters = [[-13.5, -10.5], [-10.8, -11.2], [-3.2, -10.8], [6.5, -11.5], [14.2, -9.8], [17.8, -6.5], [18.4, 5.2], [15.5, 9.8]];
+  for (const [cx, cz] of clusters) {
+    for (let i = 0; i < 8; i++) {
+      const ox = (rnd() - 0.5) * 2.2, oz = (rnd() - 0.5) * 2.0, h = 0.8 + rnd() * 0.65;
+      bambooClumps.push(matrix([cx + ox, -0.1, cz + oz], [(rnd() - 0.5) * 0.12, rnd() * 6.28, (rnd() - 0.5) * 0.12], [1, h, 1]));
+    }
+  }
+  instanced(bake('bgBamboo', () => [
+    at(cyl(0.055, 0.085, 4.4, 7), [0, 2.2, 0]),
+    at(leaf(0.18, 0.9, 0.9, 2, 4), [0, 3.3, 0], [0.4, 0.5, 0]),
+    at(leaf(0.18, 0.85, 0.9, 2, 4), [0, 3.8, 0], [0.45, 2.6, 0]),
+    at(leaf(0.18, 0.9, 0.9, 2, 4), [0, 4.1, 0], [0.38, 4.8, 0]),
+  ]), 'bambooWind', bambooClumps, group, true);
 
   // nisan tua di sisi kedatangan hantu
   const graves = [[12.6, -4.2], [14.2, -1.6], [12.9, 1.2], [14.8, 3.6], [16.6, -3.6], [16.9, 1]].map(([x, z]) => matrix([x, -0.12, z], [(rnd() - 0.5) * 0.25, -0.9 + rnd() * 0.5, (rnd() - 0.5) * 0.3]));
   instanced(graveGeo(), 'stone', graves, group);
 
   makeFence(group);
-  const lanterns = makeHouse(group), sway = makeTrees(group), flies = makeFireflies(group), kentongan = makeKentongan(group);
+  const lanterns = makeHouse(group), sway = makeTrees(group), gpuParts = makeGpuParticles(group), kentongan = makeKentongan(group);
+  makeMoonBeams(group);
   makeStars(group);
 
   // bulan purnama krem-emas hangat khas poster korek api retro Indonesia
@@ -1490,15 +1681,17 @@ export function createEnvironment() {
   return {
     group, lanterns,
     update(t) {
-      flies(t);
+      gpuParts(t);
+      windUniforms.forEach((u) => { u.value = t; });
+      volUniforms.forEach((u) => { u.value = t; });
       kentongan.rotation.z = sin(t * 1.1) * 0.045;
       const mh = 21.5 + sin(t * 0.6) * 1.0;
       moonHalo.scale.set(mh, mh, 1);
       sway.forEach((c, i) => { c.rotation.z = sin(t * 0.7 + i * 1.7) * 0.04; c.rotation.x = cos(t * 0.5 + i) * 0.03; });
       lanterns.forEach((l) => {
         const f = 0.88 + 0.08 * sin(t * 9 + l.seed) + 0.06 * sin(t * 23 + l.seed * 3);
-        l.light.intensity = 42 * f; l.flame.material.emissiveIntensity = 5.2 * f;
-        l.halo.scale.setScalar(1.42 + 0.2 * f);
+        l.light.intensity = 36 * f; l.flame.material.emissiveIntensity = 4.2 * f;
+        l.halo.scale.setScalar(1.38 + 0.18 * f);
         l.group.rotation.x = sin(t * 0.9 + l.seed) * 0.05;
       });
     },
