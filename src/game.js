@@ -6,7 +6,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { FXAAPass } from 'three/examples/jsm/postprocessing/FXAAPass.js';
-import { createEnvironment, createUnit, createGhost, createProjectile, createOrb, createUstadModel, createBiksuModel, createRope, createKnot, createTargetRing, createGhostKingSealModel, createTierAura, createFogBank, createRain, createGrave, createIncense } from './models.js';
+import { createEnvironment, createUnit, createGhost, createGhostRingPool, createProjectile, createOrb, createUstadModel, createBiksuModel, createRope, createKnot, createTargetRing, createGhostKingSealModel, createTierAura, createFogBank, createRain, createGrave, createIncense } from './models.js';
 import { Effects } from './effects.js';
 import { OffenseMode } from './offenseMode.js';
 import { dailyNight } from './weton.js';
@@ -117,6 +117,13 @@ export class Game {
     s.add(this.env.group);
     this.dynamic = new THREE.Group(); // semua entitas sementara ada di sini
     s.add(this.dynamic);
+    // GPU Instancing pool untuk cincin aura tanah semua hantu aktif (1 draw call)
+    this.ghostRings = createGhostRingPool(96);
+    s.add(this.ghostRings);
+    this.ringDummy = new THREE.Object3D();
+    this.ringColID = new THREE.Color(0x64f0d8);
+    this.ringColSEA = new THREE.Color(0xffb448);
+    this.ringColTier = new THREE.Color(0xc87cff);
     this.fx = new Effects(s);
     // lampu Ustad juga disiapkan sejak awal, padam sampai Wave 2
     this.ustadLight = new THREE.PointLight(0xffdf9a, 0, 8, 1.6);
@@ -1505,6 +1512,24 @@ export class Game {
       lamp.color.set(0xffa050);
       lamp.distance = this.fx.flash ? 16 : 6;
       lamp.intensity = this.fx.flash || (fire ? 4 + sin(this.time * 19) * 0.6 : 0);
+    }
+    // Perbarui GPU-Instanced cincin aura tanah untuk semua hantu aktif (1 draw call)
+    let ri = 0;
+    for (const g of this.ghosts) {
+      if (g.dying || g.veiled || ri >= 96) continue;
+      const sc = (g.def.scale || 1) * (g.tier > 2 ? 1.45 : g.tier > 1 ? 1.2 : 1.0);
+      this.ringDummy.position.set(g.x, 0.045, g.z);
+      this.ringDummy.rotation.set(0, this.time * 0.8 + g.id, 0);
+      this.ringDummy.scale.set(sc, 1, sc);
+      this.ringDummy.updateMatrix();
+      this.ghostRings.setMatrixAt(ri, this.ringDummy.matrix);
+      this.ghostRings.setColorAt(ri, g.tier > 1 ? this.ringColTier : g.def.immuneToUstad ? this.ringColSEA : this.ringColID);
+      ri++;
+    }
+    this.ghostRings.count = ri;
+    if (ri > 0) {
+      this.ghostRings.instanceMatrix.needsUpdate = true;
+      if (this.ghostRings.instanceColor) this.ghostRings.instanceColor.needsUpdate = true;
     }
     this.hooks.floats(this, this.paused ? 0 : dt);
     // guncangan hanya offset sesaat, dikembalikan setelah render agar kamera tidak bergeser

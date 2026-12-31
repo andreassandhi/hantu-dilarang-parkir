@@ -101,17 +101,24 @@ const flame = (color, intensity) => Object.assign(glow(color, intensity), { tran
 const soft = (color, lift = 0.1, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, emissive: new THREE.Color(color).multiplyScalar(lift), ...o });
 const aura = (color, opacity) => new THREE.SpriteMaterial({ map: dotTexture(), color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending });
 // Material satu-untuk-banyak-warna: warna disimpan di geometri, jadi satu kelompok gerak = satu draw call.
-// lift = cahaya dari warnanya sendiri (terbaca di malam hari), rim = cahaya tepi untuk hantu gelap.
-class PaintMaterial extends THREE.MeshStandardMaterial {
+// Dipercantik dengan MeshPhysicalMaterial (sheen + clearcoat + HDRI IBL + Fresnel rim) agar hantu chibi tampak hidup!
+class PaintMaterial extends THREE.MeshPhysicalMaterial {
   onBeforeCompile(shader) {
-    const { lift = 0.1, rim = 0x000000 } = this.userData;
+    const { lift = 0.14, rim = 0x000000 } = this.userData;
     shader.uniforms.paintLift = { value: lift };
     shader.uniforms.paintRim = { value: new THREE.Color(rim) };
     shader.fragmentShader = 'uniform float paintLift;\nuniform vec3 paintRim;\n' + shader.fragmentShader.replace('#include <emissivemap_fragment>',
-      '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * paintLift + paintRim * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.0);');
+      '#include <emissivemap_fragment>\n float fr = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.2);\n totalEmissiveRadiance += diffuseColor.rgb * paintLift + (paintRim + vec3(0.14, 0.11, 0.07)) * fr;');
   }
 }
-const painted = (lift, o = {}, rim = 0) => Object.assign(new PaintMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide, ...o }), { userData: { lift, rim } });
+const painted = (lift, o = {}, rim = 0) => Object.assign(
+  new PaintMaterial({
+    vertexColors: true, roughness: 0.56, metalness: 0.04, side: THREE.DoubleSide,
+    sheen: 0.45, sheenRoughness: 0.55, sheenColor: new THREE.Color(0xffe6be),
+    clearcoat: 0.18, clearcoatRoughness: 0.42, envMapIntensity: 1.35, ...o,
+  }),
+  { userData: { lift, rim } }
+);
 
 const mist = (color) => Object.assign(glow(color, 0.55, 0x303038), { transparent: true, opacity: 0.55, depthWrite: false });
 const MATS = {
@@ -123,8 +130,8 @@ const MATS = {
   woodDark: () => std('wood', { color: 0x8a6a55 }),
   bamboo: () => new THREE.MeshPhysicalMaterial({ ...pbr('bamboo'), normalScale: new THREE.Vector2(0.85, 0.85), clearcoat: 0.35, clearcoatRoughness: 0.38, envMapIntensity: 1.15 }),
   bambooDry: () => std('bamboo', { color: 0xc9a672 }),
-  cloth: () => std('cloth', { side: THREE.DoubleSide, bumpScale: 3, color: 0xf4f0e6 }),
-  dress: () => std('cloth', { side: THREE.DoubleSide, bumpScale: 3, color: 0xf0f3f6 }),
+  cloth: () => new THREE.MeshPhysicalMaterial({ ...pbr('cloth'), normalScale: new THREE.Vector2(1.05, 1.05), side: THREE.DoubleSide, color: 0xf4f0e6, sheen: 0.55, sheenRoughness: 0.65, sheenColor: new THREE.Color(0xffe8c8), envMapIntensity: 1.2 }),
+  dress: () => new THREE.MeshPhysicalMaterial({ ...pbr('cloth'), normalScale: new THREE.Vector2(1.05, 1.05), side: THREE.DoubleSide, color: 0xf0f3f6, sheen: 0.6, sheenRoughness: 0.6, sheenColor: new THREE.Color(0xd8f0ff), envMapIntensity: 1.25 }),
   clay: () => new THREE.MeshPhysicalMaterial({ ...pbr('clay'), normalScale: new THREE.Vector2(0.95, 0.95), clearcoat: 0.28, clearcoatRoughness: 0.45, envMapIntensity: 1.1, side: THREE.DoubleSide }),
   clayPlain: () => std('clay', { bumpScale: 1, color: 0xffd9bd }),
   onion: () => new THREE.MeshPhysicalMaterial({ ...pbr('onion'), normalScale: new THREE.Vector2(0.65, 0.65), clearcoat: 0.8, clearcoatRoughness: 0.2, envMapIntensity: 1.35 }),
@@ -208,7 +215,10 @@ const MATS = {
   banaFlame: () => glow(0xff6a0a, 0.95, 0x501400),
   auraCyan: () => aura(0x8fd8e8, 0.16),
   auraMint: () => aura(0x7dff7a, 0.2),
-  paint: () => painted(0.14, {}, 0x263654), paintEye: () => painted(0.14, { roughness: 0.28 }), paintLit: () => painted(0.65), paintDark: () => painted(0.16, { roughness: 0.62 }, 0x2c4e64),
+  paint: () => painted(0.15, {}, 0x2a466e),
+  paintEye: () => painted(0.16, { roughness: 0.1, clearcoat: 1.0, clearcoatRoughness: 0.05, sheen: 0, envMapIntensity: 1.85 }),
+  paintLit: () => painted(0.68, { clearcoat: 0.35, clearcoatRoughness: 0.25 }),
+  paintDark: () => painted(0.17, { roughness: 0.52, clearcoat: 0.24, clearcoatRoughness: 0.35 }, 0x32627c),
   eyeLampor: () => glow(0x5dff5a, 1.5, 0x0a2a08), flameTeal: () => glow(0x2fd8e0, 1.3, 0x06343a),
   auraHaze: () => Object.assign(glow(0xb79ad8, 0.6, 0x2a2038), { transparent: true, opacity: 0.6, depthWrite: false }),
   paintKrasue: () => painted(0.3, {}, 0x3adf4a), paintFire: () => painted(0.62, { roughness: 1 }),
@@ -220,8 +230,8 @@ const MATS = {
   sealBar: () => glow(0xe8b64a, 1.3, 0x4a3512),
   sealRune: () => glow(0x62ffb0, 2.6, 0x08301c),
   sealCrack: () => glow(0xc48bff, 4, 0x1a0830),
-  shadowKing: () => std('fur', { bumpScale: 4, color: 0x5a4672, emissive: 0x0c0518 }),
-  shadowRobe: () => std('cloth', { side: THREE.DoubleSide, bumpScale: 4, color: 0x4a3568, emissive: 0x08030f }),
+  shadowKing: () => new THREE.MeshPhysicalMaterial({ ...pbr('fur'), normalScale: new THREE.Vector2(1.2, 1.2), color: 0x624c7d, emissive: 0x100620, sheen: 0.65, sheenColor: new THREE.Color(0xc88bff), envMapIntensity: 1.35 }),
+  shadowRobe: () => new THREE.MeshPhysicalMaterial({ ...pbr('cloth'), normalScale: new THREE.Vector2(1.1, 1.1), side: THREE.DoubleSide, color: 0x523b72, emissive: 0x0b0416, sheen: 0.7, sheenColor: new THREE.Color(0xb07cff), envMapIntensity: 1.3 }),
   auraFire: () => new THREE.SpriteMaterial({ map: dotTexture(), color: 0xff6a18, transparent: true, opacity: 0.13, depthWrite: false, blending: THREE.AdditiveBlending }),
   auraRed: () => new THREE.SpriteMaterial({ map: dotTexture(), color: 0xff2a1a, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending }),
   crack: () => std(null, { color: 0x1c0610, roughness: 1 }),
@@ -1275,7 +1285,121 @@ function makeRaja() {
 const UNIT_FACTORY = { melati: makeMelati, bambu: makeBambu, bawang: makeBawang, kendi: makeKendi, petasan: makePetasan };
 const GHOST_FACTORY = { pocong: makePocong, tuyul: makeTuyul, kuntilanak: makeKuntilanak, genderuwo: makeGenderuwo, banaspati: createBanaspatiModel, lampor: createLamporModel, kolorijo: createKolorIjoModel, palasik: createPalasikModel, krasue: makeKrasue, penanggal: makePenanggal, manananggal: makeManananggal, maenak: makeMaeNak, phipop: makePhiPop, aswang: makeAswang, mada: makeMaDa, hanturaya: makeHantuRaya, raja: makeRaja };
 export const createUnit = (type) => UNIT_FACTORY[type]();
-export const createGhost = (type) => GHOST_FACTORY[type]();
+// Aura cahaya volumetrik & partikel GPU yang mengorbit tiap hantu chibi
+const GHOST_VFX_COLOR = {
+  pocong: 0x8ef2e0, tuyul: 0x9cf08a, kuntilanak: 0x9edcff, genderuwo: 0xff8654,
+  banaspati: 0xff9a38, lampor: 0x64f096, kolorijo: 0x72f068, palasik: 0xd888ff,
+  krasue: 0x7cff8a, maenak: 0xffc864, penanggal: 0xff84a8, manananggal: 0xc284ff,
+  phipop: 0x98b4ff, aswang: 0xff6e52, mada: 0x78e8ff, hanturaya: 0xffb24a,
+};
+let ghostSparkGeo;
+function getGhostSparkGeo() {
+  if (ghostSparkGeo) return ghostSparkGeo;
+  const n = 16, pos = new Float32Array(n * 3), ph = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * PI * 2, r = 0.42 + (i % 3) * 0.16;
+    pos[i * 3] = cos(a) * r; pos[i * 3 + 1] = 0.25 + (i / n) * 1.45; pos[i * 3 + 2] = sin(a) * r;
+    ph[i * 3] = i * 1.37; ph[i * 3 + 1] = 0.9 + (i % 4) * 0.35; ph[i * 3 + 2] = 0.65 + (i % 3) * 0.25;
+  }
+  ghostSparkGeo = new THREE.BufferGeometry();
+  ghostSparkGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  ghostSparkGeo.setAttribute('aSeed', new THREE.BufferAttribute(ph, 3));
+  return ghostSparkGeo;
+}
+const ghostSparkMats = new Map();
+function getGhostSparkMat(colorHex) {
+  if (ghostSparkMats.has(colorHex)) return ghostSparkMats.get(colorHex);
+  const uTime = { value: 0 };
+  volUniforms.push(uTime);
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uTime, uColor: { value: new THREE.Color(colorHex) }, uMap: { value: dotTexture() } },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `
+      attribute vec3 aSeed; uniform float uTime; varying float vA;
+      void main() {
+        float ang = uTime * aSeed.y + aSeed.x;
+        vec3 p = position;
+        float r = length(p.xz);
+        p.x = cos(ang) * r; p.z = sin(ang) * r;
+        p.y = mod(p.y + uTime * 0.32 * aSeed.y, 1.75) + 0.15;
+        vA = (1.0 - smoothstep(1.3, 1.9, p.y)) * (0.45 + 0.45 * sin(uTime * 3.0 + aSeed.x));
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_PointSize = clamp(15.0 * aSeed.z * (12.0 / max(1.0, -mv.z)), 2.5, 18.0);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform vec3 uColor; uniform sampler2D uMap; varying float vA;
+      void main() {
+        vec4 t = texture2D(uMap, gl_PointCoord);
+        if (t.a * vA < 0.02) discard;
+        gl_FragColor = vec4(uColor * 1.4, t.a * vA);
+      }`,
+  });
+  ghostSparkMats.set(colorHex, m);
+  return m;
+}
+const ghostVolMats = new Map();
+function getGhostVolCone(colorHex) {
+  if (!ghostVolMats.has(colorHex)) {
+    const c = createVolumetricCone(0.28, 0.72, 1.75, colorHex, 0.13);
+    ghostVolMats.set(colorHex, { geo: c.geometry, mat: c.material });
+  }
+  const { geo, mat: vm } = ghostVolMats.get(colorHex);
+  const m = new THREE.Mesh(geo, vm);
+  m.position.y = 1.85;
+  m.userData.shared = true;
+  m.renderOrder = 2;
+  return m;
+}
+
+export const createGhost = (type) => {
+  const g = GHOST_FACTORY[type]();
+  const c = GHOST_VFX_COLOR[type] || 0x8ef2e0;
+  // Volumetric spectral glow + GPU orbiting spirit particles pada tiap hantu chibi
+  g.add(getGhostVolCone(c));
+  const sparks = new THREE.Points(getGhostSparkGeo(), getGhostSparkMat(c));
+  sparks.userData.shared = true;
+  g.add(sparks);
+  return g;
+};
+
+// GPU Instancing: 1 draw call untuk cincin aura tanah seluruh hantu aktif di arena
+export function createGhostRingPool(maxCount = 96) {
+  const geo = new THREE.RingGeometry(0.46, 0.66, 24);
+  geo.rotateX(-PI / 2);
+  const uTime = { value: 0 };
+  volUniforms.push(uTime);
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uTime },
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: `
+      varying vec3 vColor; varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        #ifdef USE_INSTANCING_COLOR
+          vColor = instanceColor;
+        #else
+          vColor = vec3(0.5, 0.9, 0.85);
+        #endif
+        vec4 wp = vec4(position, 1.0);
+        #ifdef USE_INSTANCING
+          wp = instanceMatrix * wp;
+        #endif
+        gl_Position = projectionMatrix * modelViewMatrix * wp;
+      }`,
+    fragmentShader: `
+      uniform float uTime; varying vec3 vColor; varying vec2 vUv;
+      void main() {
+        float pulse = 0.72 + 0.28 * sin(uTime * 3.8);
+        gl_FragColor = vec4(vColor * 1.25, 0.34 * pulse);
+      }`,
+  });
+  const inst = new THREE.InstancedMesh(geo, m, maxCount);
+  inst.count = 0;
+  inst.frustumCulled = false;
+  inst.renderOrder = 1;
+  return inst;
+}
 
 // ---------- Proyektil & bola energi (memakai material bersama) ----------
 // level: tingkat Ustad, hanya dipakai Api Doa (sumbu +Z = arah terbang)
