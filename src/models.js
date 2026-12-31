@@ -1550,30 +1550,94 @@ function makeTrees(parent) {
   const banana = (x, z, s, rot) => {
     const g = pivot(parent, [x, 0, z]);
     g.scale.setScalar(s); g.rotation.y = rot;
-    mesh(bake('bananaTrunk', () => [at(cyl(0.2, 0.32, 3, 10), [0, 1.5, 0]), at(cyl(0.13, 0.2, 0.7, 10), [0, 3.3, 0])]), 'bambooDry', g);
-    const crown = pivot(g, [0, 3.4, 0]);
-    mesh(bake('bananaLeaf', () => [...Array(9)].map((_, i) => at(leaf(0.95, 3, 1.05), [0, 0, 0], [0.25 + (i % 3) * 0.28, i * 2.4, 0]))), 'leaf', crown);
+    // batang pisang sedikit melengkung alami
+    mesh(bake('bananaTrunk', () => [
+      at(tube([[0, 0, 0], [0.06, 1.3, 0.04], [0.14, 2.6, 0.08], [0.16, 3.45, 0.08]], 0.22, 10)),
+      at(cyl(0.28, 0.36, 0.6, 10), [0, 0.3, 0]),
+    ]), 'bambooDry', g);
+    const crown = pivot(g, [0.16, 3.42, 0.08]);
+    mesh(bake('bananaLeaf', () => [...Array(12)].map((_, i) => {
+      const tier = i % 3;
+      return at(leaf(0.82 - tier * 0.1, 2.9 - tier * 0.35, 1.12 - tier * 0.15), [0, tier * 0.16, 0], [0.22 + tier * 0.3, i * 2.399, 0]);
+    })), 'leaf', crown);
+    // jantung pisang kecil menggantung di bawah tajuk
+    mesh(bake('bananaBud', () => [
+      at(tube([[0, 0, 0], [0.25, -0.3, 0.1], [0.32, -0.85, 0.15]], 0.035, 8)),
+      at(sph(0.14, 10, 8), [0.32, -0.96, 0.15], [0, 0, 0], [0.85, 1.4, 0.85]),
+    ]), 'onion', crown, { shadow: false });
     return crown;
   };
   const sway = [banana(-8.6, -8.4, 1, 0), banana(-5.9, -9.6, 1.25, 1.2), banana(9.6, -8.6, 1.1, 2.4), banana(12.6, -7.2, 0.85, 0.7), banana(15.6, 4.6, 1.1, 4)];
 
-  // pohon beringin tua dengan akar gantung
+  // pohon beringin tua realistis: batang berakar banir, 7 dahan utama + ranting bercabang, akar gantung, & 460+ rumpun daun GPU-instanced
   const b = pivot(parent, [2.4, 0, -12.2]);
+  const rnd = seeded(77);
+  const boughs = [];
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * PI * 2 + 0.35;
+    const reach = 3.4 + (i % 3) * 0.85;
+    const topY = 6.6 + (i % 3) * 0.75;
+    boughs.push({ a, reach, topY, midX: cos(a) * reach * 0.55, midY: 4.9 + (i % 2) * 0.5, midZ: sin(a) * reach * 0.55, endX: cos(a) * reach, endY: topY, endZ: sin(a) * reach });
+  }
+  const branchTips = [];
   mesh(bake('beringinTrunk', () => {
-    const l = [at(cyl(1.0, 1.7, 5, 14), [0, 2.5, 0])];
-    for (let i = 0; i < 9; i++) { const a = (i / 9) * PI * 2; l.push(at(tube([[cos(a) * 0.7, 3, sin(a) * 0.7], [cos(a) * 1.3, 1, sin(a) * 1.3], [cos(a) * 2.4, 0, sin(a) * 2.4]], 0.24, 8))); }
-    for (let i = 0; i < 26; i++) { const a = i * 2.4, r = 1.8 + (i % 6) * 0.55, len = 2 + (i % 5) * 0.7; l.push(at(cyl(0.035, 0.02, len, 5), [cos(a) * r, 5.7 - len / 2, sin(a) * r])); }
+    const l = [
+      at(cyl(0.85, 1.55, 4.6, 14), [0, 2.3, 0]),
+      at(cyl(0.6, 0.9, 2.2, 12), [0.1, 5.1, -0.05], [0.06, 0, -0.05]),
+    ];
+    // akar banir mencengkeram tanah
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * PI * 2;
+      l.push(at(tube([[cos(a) * 0.65, 3.1, sin(a) * 0.65], [cos(a) * 1.25, 1.1, sin(a) * 1.25], [cos(a) * 2.35, -0.1, sin(a) * 2.35]], 0.22, 8)));
+    }
+    // 7 dahan utama melengkung & ranting bercabang
+    for (const d of boughs) {
+      l.push(at(tube([[cos(d.a) * 0.4, 4.1, sin(d.a) * 0.4], [d.midX, d.midY, d.midZ], [d.endX, d.endY, d.endZ]], 0.24, 10)));
+      branchTips.push([d.endX, d.endY, d.endZ, 1.65], [d.midX, d.midY + 0.55, d.midZ, 1.35]);
+      // 3 ranting anak per dahan utama
+      for (let k = -1; k <= 1; k++) {
+        const subA = d.a + k * 0.52;
+        const sr = 1.45 + Math.abs(k) * 0.45;
+        const sx = d.midX + cos(subA) * sr, sy = d.midY + 1.25 + (k === 0 ? 0.65 : 0.15), sz = d.midZ + sin(subA) * sr;
+        l.push(at(tube([[d.midX, d.midY, d.midZ], [(d.midX + sx) * 0.5, (d.midY + sy) * 0.5 + 0.25, (d.midZ + sz) * 0.5], [sx, sy, sz]], 0.11, 7)));
+        branchTips.push([sx, sy, sz, 1.3]);
+      }
+      // akar gantung beringin menjuntai dari dahan utama
+      for (let k = 0; k < 4; k++) {
+        const frac = 0.42 + k * 0.16;
+        const rx = d.endX * frac + (rnd() - 0.5) * 0.45, rz = d.endZ * frac + (rnd() - 0.5) * 0.45;
+        const top = d.midY + (d.endY - d.midY) * (frac - 0.2);
+        const len = 2.4 + rnd() * 2.6;
+        l.push(at(cyl(0.032, 0.014, len, 5), [rx, top - len / 2, rz]));
+      }
+    }
+    branchTips.push([0, 7.6, 0, 1.85], [0.8, 7.1, 0.6, 1.5], [-0.9, 7.0, -0.5, 1.5]);
     return l;
   }), 'bark', b);
-  mesh(bake('beringinCrown', () => {
-    const rnd = seeded(77), l = [];
-    for (let i = 0; i < 15; i++) {
-      const a = i * 2.4, r = i ? 1.4 + (i % 4) * 0.95 : 0, s = 1.6 + rnd() * 1.1;
-      const ph = rnd() * 9;
-      l.push(at(reshape(sph(1, 26, 18), (v) => v.multiplyScalar(1 + 0.13 * sin(v.x * 9 + ph) * cos(v.y * 8) + 0.09 * sin(v.z * 13 + ph))), [cos(a) * r, 6.6 + rnd() * 2, sin(a) * r], [0, 0, 0], [s, s * 0.72, s]));
+
+  // GPU Instancing: 460+ tangkai daun beringin bergoyang angin di ujung dahan & ranting (tidak lagi seperti bola/bukit!)
+  const leafMats = [], leafCols = [];
+  for (const [cx, cy, cz, rad] of branchTips) {
+    const count = 14;
+    for (let i = 0; i < count; i++) {
+      const th = rnd() * PI * 2, ph = (rnd() - 0.35) * PI * 0.72;
+      const rr = (0.35 + rnd() * 0.75) * rad;
+      const px = cx + cos(th) * cos(ph) * rr;
+      const py = cy + sin(ph) * rr * 0.68;
+      const pz = cz + sin(th) * cos(ph) * rr;
+      const sc = 0.85 + rnd() * 0.65;
+      leafMats.push(matrix([px, py, pz], [(rnd() - 0.5) * 0.7, rnd() * PI * 2, (rnd() - 0.5) * 0.7], [sc, sc, sc]));
+      // daun bagian atas lebih cerah terkena cahaya bulan, bagian bawah lebih teduh
+      const light = 0.26 + Math.max(0, Math.min(1, (py - 5.2) / 3.6)) * 0.24 + (rnd() - 0.5) * 0.08;
+      leafCols.push(new THREE.Color().setHSL(0.30 + (rnd() - 0.5) * 0.05, 0.44 + rnd() * 0.14, light));
     }
-    return l;
-  }), 'leafDark', b);
+  }
+  const sprigGeo = bake('beringinSprig', () => [0, 1, 2, 3, 4, 5, 6].map((i) => {
+    const a = (i / 7) * PI * 2;
+    return at(leaf(0.36, 0.92, 0.65, 2, 4), [cos(a) * 0.1, (i % 3) * 0.08, sin(a) * 0.1], [0.42 + (i % 2) * 0.35, a, 0]);
+  }));
+  instanced(sprigGeo, 'leafWind', leafMats, b, true, leafCols);
+
   return sway;
 }
 
