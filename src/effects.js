@@ -118,6 +118,8 @@ export class Effects {
   fog(p) { this.burst(this.smoke, 26, p, [0.2, 0.3, 0.24], { size: 1.6, grow: 0.9, speed: 1.3, up: 0.1, spread: 1.1, drag: 1.1, alpha: 0.24, life: 3.6 }); }
   // Mode Penyerang
   summon(p, n = 14) { this.burst(this.fire, n, p, [0.75, 0.22, 1.3], { size: 0.24, speed: 1.5, up: 1.7, spread: 0.35, drag: 1.4, life: 0.8 }); }
+  // asap kemenyan: k = sisa kekuatan 0..1, kepulan panen lebih tebal
+  incense(p, k) { this.burst(this.smoke, 1, p, [0.42, 0.34, 0.52], { size: 0.35 + 0.35 * k, grow: 0.8, speed: 0.18, up: 0.9, spread: 0.12, drag: 0.2, alpha: 0.12 + 0.24 * k, life: 1.4 + 1.4 * k }); }
   nightMist(p) { this.burst(this.smoke, 1, p, [0.13, 0.08, 0.26], { size: 3, grow: 0.5, speed: 0.4, up: 0.06, spread: 0.6, alpha: 0.13, life: 6 }); }
   sealChip(p) { this.burst(this.fire, 26, p, [0.4, 1.5, 0.9], { size: 0.17, speed: 3.4, up: 1.6, spread: 0.5, gravity: 6, life: 0.8 }); }
   sealBreak(p) {

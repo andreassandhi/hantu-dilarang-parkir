@@ -97,12 +97,12 @@ function grass(dark, light, seed) {
 }
 
 const RECIPES = {
-  grassA: () => grass([26, 52, 34], [74, 116, 62], 11),
-  grassB: () => grass([18, 40, 32], [54, 94, 58], 29),
+  grassA: () => grass([30, 62, 38], [86, 134, 68], 11),
+  grassB: () => grass([22, 48, 36], [62, 108, 64], 29),
   soil: () => build(256, [6, 6], (u, v) => {
     const n = fbm(u, v, 6, 6, 3, 5), p = cells(u, v, 18, 5);
     const pebble = p.id > 0.8 ? clamp01(p.edge * 2.5) : 0;
-    return { c: mix(mix([34, 26, 22], [84, 63, 46], n), [104, 100, 94], pebble * 0.6), h: n * 0.6 + pebble * 0.4, r: 0.95 - pebble * 0.3 };
+    return { c: mix(mix([42, 31, 24], [98, 72, 50], n), [118, 110, 100], pebble * 0.6), h: n * 0.6 + pebble * 0.4, r: 0.92 - pebble * 0.28 };
   }),
   stone: () => build(256, [1, 1], (u, v) => {
     const n = fbm(u, v, 6, 6, 41, 5), k = cells(u, v, 4, 9);
@@ -149,15 +149,15 @@ const RECIPES = {
     const row = v * 6, col = u * 8 + (Math.floor(row) % 2) * 0.5;
     const curve = Math.sin((col % 1) * Math.PI), lip = row % 1;
     const n = fbm(u, v, 8, 8, 121), id = hash(Math.floor(col) % 8, Math.floor(row), 123);
-    return { c: mix([44, 20, 16], mix([122, 54, 36], [154, 78, 50], id), curve * 0.6 + lip * 0.25 + n * 0.15), h: curve * 0.6 + lip * 0.4, r: 0.75 + n * 0.2 };
+    return { c: mix([58, 24, 18], mix([146, 62, 38], [178, 88, 52], id), curve * 0.6 + lip * 0.25 + n * 0.15), h: curve * 0.6 + lip * 0.4, r: 0.72 + n * 0.2 };
   }),
   leaf: () => build(128, [1, 1], (u, v) => {
     const rib = Math.pow(0.5 + 0.5 * Math.sin(v * Math.PI * 2 * 14), 6), n = fbm(u, v, 6, 6, 131);
-    return { c: mix([24, 62, 34], [82, 134, 60], n * 0.8 + rib * 0.2), h: rib * 0.6 + n * 0.3, r: 0.5 + n * 0.3 };
+    return { c: mix([28, 72, 38], [94, 150, 66], n * 0.8 + rib * 0.2), h: rib * 0.6 + n * 0.3, r: 0.48 + n * 0.3 };
   }),
   bark: () => build(256, [2, 2], (u, v) => {
     const n = fbm(u, v, 18, 3, 141, 4);
-    return { c: mix([24, 19, 18], [86, 70, 58], n * n * 1.5), h: n, r: 0.95 };
+    return { c: mix([30, 23, 19], [96, 76, 60], n * n * 1.5), h: n, r: 0.92 };
   }),
 };
 
@@ -165,6 +165,26 @@ const cache = new Map();
 export function pbr(name) {
   if (!cache.has(name)) cache.set(name, RECIPES[name]());
   return cache.get(name);
+}
+
+let moonMap;
+export function moonTexture() {
+  if (moonMap) return moonMap;
+  const size = 256, c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d'), img = ctx.createImageData(size, size);
+  for (let y = 0, i = 0; y < size; y++) for (let x = 0; x < size; x++, i += 4) {
+    const u = x / size, v = y / size;
+    const maria = fbm(u, v, 3, 3, 211, 4), detail = fbm(u, v, 8, 8, 223, 3);
+    const tone = clamp01(0.6 + (maria - 0.5) * 0.45 + (detail - 0.5) * 0.16);
+    // bulan purnama krem-emas hangat bergaya ilustrasi label korek api lawas
+    const col = mix([218, 192, 142], [255, 246, 214], tone);
+    img.data.set([col[0], col[1], col[2], 255], i);
+  }
+  ctx.putImageData(img, 0, 0);
+  moonMap = new THREE.CanvasTexture(c);
+  moonMap.colorSpace = THREE.SRGBColorSpace;
+  return moonMap;
 }
 
 let softDot;

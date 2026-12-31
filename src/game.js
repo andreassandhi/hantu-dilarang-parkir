@@ -5,14 +5,15 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { FXAAPass } from 'three/examples/jsm/postprocessing/FXAAPass.js';
-import { createEnvironment, createUnit, createGhost, createProjectile, createOrb, createUstadModel, createBiksuModel, createRope, createKnot, createTargetRing, createGhostKingSealModel, createTierAura, createFogBank, createRain, createGrave } from './models.js';
+import { createEnvironment, createUnit, createGhost, createProjectile, createOrb, createUstadModel, createBiksuModel, createRope, createKnot, createTargetRing, createGhostKingSealModel, createTierAura, createFogBank, createRain, createGrave, createIncense } from './models.js';
 import { Effects } from './effects.js';
 import { OffenseMode } from './offenseMode.js';
+import { dailyNight } from './weton.js';
 import { KingFight } from './kingFight.js';
 import { DuelHost, DuelGuest } from './duelMode.js';
 import {
   ROWS, COLS, TILE, ORB_VALUE, ORB_LIFETIME, SPAWN_X, FIRE_X, HOUSE_X,
-  UNITS, UNIT_ORDER, GHOSTS, USTAD, BIKSU, OFFENSE, MERGE, NIGHTS, QUICK, ENDLESS, LEVELS, endlessWave, endlessHp, FOG_X, TIERS, ghostDef, waveSize, colToX, rowToZ,
+  UNITS, UNIT_ORDER, GHOSTS, USTAD, BIKSU, OFFENSE, MERGE, NIGHTS, QUICK, ENDLESS, LEVELS, FURY, endlessWave, endlessHp, FOG_X, TIERS, ghostDef, waveSize, colToX, rowToZ,
 } from './config.js';
 
 const { sin, cos, abs, max, min, PI } = Math;
@@ -86,26 +87,27 @@ export class Game {
     // Sejak three r182, PCFSoftShadowMap digabung ke PCFShadowMap yang kini sudah lembut.
     r.shadowMap.type = THREE.PCFShadowMap;
     r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.toneMappingExposure = 1.05;
+    r.toneMappingExposure = 1.08;
     r.shadowMap.autoUpdate = false; // bayangan digambar selang satu bingkai, lihat frame()
   }
 
   setupScene() {
     const s = this.scene = new THREE.Scene();
-    s.background = new THREE.Color(0x0b1424);
-    s.fog = new THREE.Fog(0x0b1424, 34, 90);
+    s.background = new THREE.Color(0x101c33);
+    s.fog = new THREE.Fog(0x101c33, 36, 94);
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.5, 220);
-    this.hemi = new THREE.HemisphereLight(0x8fa8dc, 0x3a3222, 1.9);
+    // pencahayaan hangat dan ceria khas ronda kampung: langit biru tinta + pantulan tanah hangat
+    this.hemi = new THREE.HemisphereLight(0xa4bce8, 0x4d3b28, 2.05);
     s.add(this.hemi);
-    const moon = this.moonLight = new THREE.DirectionalLight(0xb4c8ff, 2.3);
+    const moon = this.moonLight = new THREE.DirectionalLight(0xd8e4ff, 2.45);
     moon.position.set(9, 19, 9);
     moon.castShadow = true;
     moon.shadow.mapSize.set(2048, 2048);
     Object.assign(moon.shadow.camera, { left: -19, right: 19, top: 15, bottom: -15, near: 1, far: 50 });
     moon.shadow.bias = -0.0004; moon.shadow.normalBias = 0.03;
     s.add(moon);
-    // cahaya isi dari arah rumah supaya wajah hantu terbaca
-    const fill = new THREE.DirectionalLight(0xffc890, 0.9);
+    // cahaya hangat dari arah teras supaya ekspresi Ustad, Biksu, dan hantu chibi terbaca cerah
+    const fill = new THREE.DirectionalLight(0xffcf8a, 1.15);
     fill.position.set(-12, 7, 10);
     s.add(fill);
 
@@ -150,7 +152,7 @@ export class Game {
     const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: QUALITY[this.quality].samples });
     this.composer = new EffectComposer(this.renderer, target);
     this.composer.addPass(new RenderPass(s, this.camera));
-    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.45, 0.4, 0.85);
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.48, 0.45, 0.82);
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
     this.fxaaPass = new FXAAPass();
@@ -242,7 +244,7 @@ export class Game {
     const g = new THREE.Group(), made = [];
     for (const t of UNIT_ORDER) made.push(createUnit(t));
     for (const t of Object.keys(GHOSTS)) made.push(createGhost(t));
-    made.push(createUstadModel(), createBiksuModel(), createGhostKingSealModel());
+    made.push(createUstadModel(), createBiksuModel(), createGhostKingSealModel(), createIncense());
     made.forEach((m, i) => { m.position.set((i * 19) / made.length - 10, 0, 0); g.add(m); });
     g.add(createProjectile('bambu'), createProjectile('kendi'), createProjectile('doa', 1), createProjectile('doa', 2), createProjectile('doa', 3), createOrb());
     for (const o of ['ID', 'SEA']) for (const t of [2, 3]) g.add(createTierAura(t, o));
@@ -375,7 +377,7 @@ export class Game {
     this.shades.forEach((m, r) => { m.visible = !night.rows.includes(r); });
     this.fogBank.visible = night.fog;
     this.rain.visible = night.rain;
-    this.moonLight.intensity = night.rain ? 1.5 : 2.3; // awan menutup bulan
+    this.moonLight.intensity = night.rain ? 1.65 : 2.45; // awan menutup bulan
     this.audio.rain(night.rain);
     this.tombs.forEach((m, i) => { const at = night.graves[i]; m.visible = !!at; if (at) m.position.set(colToX(at[1]), 0, rowToZ(at[0])); });
     this.result = { lost: 0, petasan: 0, melati: 0 }; // bahan penilaian bintang
@@ -396,7 +398,7 @@ export class Game {
     const seat = () => this.offense && `${this.offense.role} ${this.offense.part}`;
     const old = seat(), moved = this.offense?.finale > 0; // sinematik menggeser kamera
     this.cleanup();
-    this.resetState(stage?.endless ? ENDLESS : NIGHTS[stage?.night], LEVELS[stage?.level]);
+    this.resetState(stage === null ? dailyNight() : stage.endless ? ENDLESS : NIGHTS[stage.night], LEVELS[stage?.level]);
     if (this.night.king) this.king = new KingFight(this);
     this.state = 'playing'; this.paused = false;
     // tiap mode mendaftarkan diri ke this.offense
@@ -414,6 +416,7 @@ export class Game {
     this.hooks.hud(this);
     if (this.night.endless) this.hooks.notice(this.night.name, this.night.intro);
     else if (this.night.intro) this.hooks.notice(`Stage ${stage.night + 1}: ${this.night.name}`, this.night.intro);
+    else if (this.night.weton) this.hooks.notice(`Malam ${this.night.weton.name}`, `${GHOSTS[this.night.weton.leader].name} memimpin${this.night.fog ? ' di tengah kabut' : ''}. Tanam Bunga Melati dulu`);
     else this.hooks.notice('Siapkan pertahanan', 'Tanam Bunga Melati dulu untuk mengumpulkan energi');
   }
 
@@ -1169,7 +1172,8 @@ export class Game {
     }
 
     const bound = this.biksu?.target === g && this.biksu.grip >= 1; // terikat Tali Cahaya
-    const rate = min(g.slow ? 0.5 : 1, bound ? this.biksu.power.hold : 1);
+    // Amukan Raja Hantu menembus semua perlambatan
+    const rate = this.offense?.rage > 0 ? FURY.ghost_all.rate : min(g.slow ? 0.5 : 1, bound ? this.biksu.power.hold : 1);
     if (def.hunt && !g.prey) {
       // Palasik pindah baris bila Bunga Melati di baris sebelah sudah dekat
       g.prey = this.units.find((u) => !u.dead && u.type === 'melati' && abs(u.row - g.row) <= 1 && g.x - u.x > 0.5 && g.x - u.x < def.hunt) || null;

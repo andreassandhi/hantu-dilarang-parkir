@@ -1,7 +1,8 @@
-import { UNITS, UNIT_ORDER, USTAD, NIGHTS, LEVELS, GHOSTS, COUNTRIES, SUMMONS, SUMMON_ORDER, STAGES, ROLES, AURA, waveSize } from './config.js';
+import { UNITS, UNIT_ORDER, USTAD, NIGHTS, LEVELS, GHOSTS, COUNTRIES, SUMMONS, SUMMON_ORDER, STAGES, ROLES, AURA, FURY, waveSize } from './config.js';
 import { Lobby } from './lobby.js';
 import { cachedStats, getPlayStats, recordGameStart, formatWib } from './stats.js';
 import { starsOf, countStars, unlocked, angkerOpen, wonAngker, endlessOpen, endlessBest, recordNight, recordEndless } from './progress.js';
+import { wetonOf } from './weton.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -52,7 +53,8 @@ export class UI {
     STAGES.forEach((s, i) => {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'stage';
-      b.innerHTML = `<b>Stage ${i + 1}: ${s.name}</b><span>${s.hint}</span>`;
+      b.innerHTML = `<b>${i + 1}. ${s.name}</b>`; b.title = s.hint;
+      b.setAttribute('aria-label', `Stage ${i + 1}: ${s.name}. ${s.hint}`);
       b.addEventListener('click', () => this.begin(i));
       $('stages').append(b);
     });
@@ -61,7 +63,7 @@ export class UI {
     $('again').addEventListener('click', () => { if (this.stage?.duel) { this.audio.click(); this.lobby.ready(); } else this.begin(this.stage); });
     $('next').addEventListener('click', () => this.begin(this.stage?.night >= 0 ? this.nextNight() : this.stage + 1));
     for (const id of ['toMenu', 'quit']) $(id).addEventListener('click', () => this.openMenu());
-    $('aura').addEventListener('click', () => game.offense?.cast?.());
+    for (const id of ['aura', 'fury']) $(id).addEventListener('click', () => game.offense?.cast?.());
     $('shovel').addEventListener('click', () => game.toggleShovel());
     $('pause').addEventListener('click', () => { this.audio.click(); game.setPaused(!game.paused); });
     $('resume').addEventListener('click', () => { this.audio.click(); game.setPaused(false); });
@@ -132,6 +134,8 @@ export class UI {
     return { night, level: this.stage.level === 'angker' && !angkerOpen(starsOf()[night]) ? 'normal' : this.stage.level };
   }
   paintCampaign() {
+    const w = wetonOf();
+    $('weton').textContent = `${w.name}: malam ${GHOSTS[w.leader].name}`;
     const stars = starsOf(), got = stars.reduce((a, b) => a + countStars(b), 0);
     $('campaignInfo').textContent = got ? `${got} dari ${NIGHTS.length * 3} bintang` : 'Mulai dari Stage 1';
   }
@@ -301,17 +305,25 @@ export class UI {
     if (boss) { this.write('bossName', boss.title || `${boss.def.name} Lv.${boss.tier}`); $('bossFill').style.width = `${(Math.max(0, boss.hp) / boss.def.hp) * 100}%`; }
     if (!g.offense) return;
     // teks hanya ditulis saat berubah agar tidak memicu tata letak tiap bingkai
-    const { seal, fog } = g.offense, line = `Segel Raja Hantu ${Math.ceil(seal.hp)}/${seal.max}`, mist = `Kabut malam: ${Math.ceil(fog)}`;
+    const { seal, fog } = g.offense, line = `Segel Raja Hantu ${Math.ceil(seal.hp)}/${seal.max}`, smoke = g.offense.incense, mist = `Kabut malam: ${Math.ceil(fog)}${smoke ? `, kemenyan: ${smoke.gain ? `+${Math.round(smoke.gain)}` : 'habis'}` : ''}`;
     if (line !== this.lastSeal) { this.lastSeal = line; $('wave').textContent = line; $('fill').style.width = `${(seal.hp / seal.max) * 100}%`; $('bar').setAttribute('aria-valuenow', Math.round((seal.hp / seal.max) * 100)); }
     if (mist !== this.lastMist) { this.lastMist = mist; $('fog').textContent = mist; }
     const o = g.offense;
     if (!o.link) return;
     if (o.mode === 'race') this.write('race', `Kerusakan: Lokal ${Math.round(o.damage.ghost_id)} | SEA ${Math.round(o.damage.ghost_sea)}`);
-    if (o.monk && o.cast) this.monk(g, o);
+    if (o.solo) this.fury(o);
+    if (o.monk && o.part === 'biksu') this.monk(g, o);
     const { prep, left } = o, s = Math.ceil(prep || left), time = prep ? `Bersiap ${s}` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     if (time !== this.lastTime) { this.lastTime = time; $('clock').textContent = time; $('clock').classList.toggle('late', !prep && s <= 30); }
   }
   write(id, text) { if ($(id).textContent !== text) $(id).textContent = text; }
+  // Kemampuan pamungkas pihak yang sendirian; pemain lain melihat isinya sebagai peringatan.
+  fury(o) {
+    const el = $('fury'), full = o.fury >= 100, text = `${FURY[o.solo].name}: ${o.rage > 0 ? `${Math.ceil(o.rage)} dtk` : full ? (o.part === o.solo ? 'siap (Spasi)' : 'siap') : `${Math.floor(o.fury)}%`}`;
+    if (el.firstChild.textContent !== text) el.firstChild.textContent = text;
+    el.classList.toggle('full', full || o.rage > 0);
+    el.lastChild.style.transform = `scaleX(${o.fury / 100})`;
+  }
   // HUD Biksu: target terkunci dan jeda Aura Penenang.
   monk(g, o) {
     const t = g.biksu?.target, near = g.ghosts.some((x) => !x.dying && x.def.origin === 'SEA');
@@ -353,6 +365,7 @@ export class UI {
     $('hud').classList.toggle('seal', !!game.offense);
     $('clock').hidden = $('ping').hidden = !duel;
     $('race').hidden = game.offense?.mode !== 'race';
+    $('fury').hidden = !game.offense?.solo; $('fury').disabled = game.offense?.part !== game.offense?.solo;
     $('monk').hidden = $('target').hidden = !monk; $('energy').hidden = monk;
     $('hud').classList.toggle('monk', monk);
     for (const t of SUMMON_ORDER) this.cards[t].hidden = !!offense && !deck.includes(t);
@@ -413,7 +426,7 @@ export class UI {
     $('end').classList.toggle('lost', !won);
     setTimeout(() => { if (g.state === 'won' || g.state === 'lost') $('end').hidden = false; }, o?.finale ? 200 : 900);
   }
-  endDuel({ reason, role, part, mode, seal, sent, lastHit, stage }, won) {
+  endDuel({ reason, role, part, mode, seal, sent, leader, damage, stage }, won) {
     const host = role === 'host', guard = host || part === 'biksu', yay = mode === 'coop' ? 'Kalian menang!' : 'Kamu menang!';
     if (reason !== 'seal') {
       const why = reason === 'dry' ? 'Energi Mistis habis' : `Waktu ${stage.time / 60} menit habis`;
@@ -421,10 +434,10 @@ export class UI {
       $('endText').textContent = `${why}, segel tersisa ${Math.ceil(seal.hp)} dari ${seal.max}. ${guard ? yay : 'Penjaga menang.'}`;
       return;
     }
-    const by = ROLES[lastHit]?.name || 'Panglima Hantu';
+    const by = ROLES[leader]?.name || 'Panglima Hantu';
     $('endTitle').textContent = guard ? 'Raja Hantu lepas!' : won ? 'Raja Hantu bebas!' : 'Raja Hantu direbut!';
-    if (guard) $('endText').textContent = `${by} memecahkan segel sebelum waktu habis dan menang.`;
-    else if (mode === 'race') $('endText').textContent = won ? 'Kamu menang! Serangan terakhir ke segel datang dari pasukanmu.' : `${by} mendaratkan serangan terakhir dan menang.`;
+    if (guard) $('endText').textContent = mode === 'race' ? `${by} merusak segel paling banyak dan menang.` : `${by} memecahkan segel sebelum waktu habis dan menang.`;
+    else if (mode === 'race') $('endText').textContent = `${won ? 'Kamu menang' : `${by} menang`}! Nilai kerusakan segel: Lokal ${Math.round(damage.ghost_id)}, Asia Tenggara ${Math.round(damage.ghost_sea)}, termasuk bonus ${stage.bonus} untuk serangan terakhir.`;
     else $('endText').textContent = `Kamu menang! Segel pecah setelah ${sent} hantu dikirim.`;
   }
   reached(wave) { recordEndless(wave); }

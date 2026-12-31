@@ -124,13 +124,23 @@ export const OFFENSE = {
 // Denah 5 baris x 9 kolom, kiri = rumah. M melati, B bambu, K kendi, W bawang, P petasan (ranjau).
 // Baris terakhir paling dekat ke segel. fire = pengali jeda tembak unit, fog = cadangan kabut malam,
 // rebuild = tabungan tanam ulang dari tiap panen melati (0 = tidak menanam ulang).
+// incense = kemenyan, padanan Bunga Melati di pihak hantu: memberi Energi Mistis tiap every detik,
+// mulai dari first lalu menyusut sebesar fade tiap kepulan, dan padam di bawah INCENSE_OUT.
+export const INCENSE_OUT = 5;
+// Tiap stage membawa satu hal baru; hint menjelaskannya saat stage dimulai.
 export const STAGES = [
   { name: 'Halaman Sepi', hint: 'Dijaga Ustad saja', energy: 250, fog: 300, seal: 500, fire: 1.7, ustad: 1, biksu: null, rebuild: 0,
     map: ['M.B..W...', 'M..B..P..', 'M..K.W...', 'M.B..P...', 'M.BB.W.P.'] },
-  { name: 'Dua Pendoa', hint: 'Ustad dan Biksu berjaga', energy: 450, fog: 500, seal: 500, fire: 2.4, ustad: 2, biksu: { dps: 12, hold: 0.9 }, rebuild: 0,
+  { name: 'Kebun Petasan', hint: 'Ranjau di mana-mana. Pancing dengan Tuyul', energy: 300, fog: 350, seal: 500, fire: 2, ustad: 1, biksu: null, rebuild: 0,
+    map: ['M.B.P.P.P', 'M..BP.PP.', 'M.K.PP.P.', 'M.B.P.PP.', 'M.BP.PW.P'] },
+  { name: 'Dua Pendoa', hint: 'Biksu ikut berjaga. Kirim umpan Asia Tenggara', energy: 550, fog: 700, seal: 400, fire: 3.1, ustad: 2, biksu: { dps: 9, hold: 1 }, rebuild: 0,
     map: ['M.B.KW...', 'MB..B.PW.', 'M.K.B.W..', 'MB.B.WP..', 'M.BK.W.P.'] },
-  { name: 'Benteng Doa', hint: 'Tanaman yang hancur ditanam lagi', energy: 700, fog: 800, seal: 600, fire: 2.7, ustad: 2, biksu: { dps: 14, hold: 0.9 }, rebuild: 7,
+  { name: 'Benteng Doa', hint: 'Tanaman yang hancur ditanam lagi', energy: 800, fog: 1000, seal: 440, fire: 3.2, ustad: 2, biksu: { dps: 12, hold: 1 }, rebuild: 8,
     map: ['MB.BKW.P.', 'M.BB.PW..', 'M.K.B.WP.', 'M.BKBWP..', 'MB.K.WWP.'] },
+  { name: 'Doa Beruntun', hint: 'Kemenyan memberi tenaga yang terus menyusut. Serang selagi asapnya tebal', energy: 900, fog: 1000, incense: { first: 50, every: 5, fade: 0.9 }, seal: 500, fire: 3.4, ustad: 3, biksu: { dps: 14, hold: 0.9 }, rebuild: 0,
+    map: ['MB.BKW.P.', 'M.BB.PW..', 'M.K.B.WP.', 'M.BKBWP..', 'MB.K.WWP.'] },
+  { name: 'Penjaga Terakhir', hint: 'Biksu berkekuatan penuh dan tanaman ditanam lagi. Kemenyan paling tebal', energy: 1200, fog: 1300, incense: { first: 70, every: 5, fade: 0.9 }, seal: 600, fire: 2.5, ustad: 3, biksu: { dps: 26, hold: 0.62 }, rebuild: 8,
+    map: ['MBBK.WWP.', 'MB.BKPW..', 'MBK.B.WP.', 'MB.KBWP..', 'MBKB.WWP.'] },
 ];
 
 // ---------- 1v1 online: Penjaga (host) melawan Panglima Hantu ----------
@@ -140,18 +150,19 @@ export const STAGES = [
 // heal menimpa MERGE.heal: melebur dengan HP penuh membuat Panglima terlalu unggul.
 export const DUEL = {
   time: 180, prep: 12, snap: 0.09, biksuAt: 45, guard: 250,
-  energy: 200, fog: 1500, regen: 8, seal: 500, speed: 1.2, fire: 1.3, ustad: 1, ustadMax: 2, sky: 11, heal: 0.15,
+  energy: 200, fog: 1500, regen: 8, seal: 500, speed: 1.2, fire: 1.3, ustad: 1, ustadMax: 2, sky: 11, heal: 0.15, bonus: 0,
   biksu: { dps: 20, hold: 0.7 },
 };
 
 // ---------- Peran dan mode online ----------
-// Host selalu Penjaga. seats = peran tamu, rules menimpa angka DUEL.
+// Host selalu Penjaga. seats = peran tamu, rules menimpa angka DUEL, solo = pihak yang sendirian
+// dan karena itu memegang kemampuan pamungkas (FURY).
 export const ROLES = {
   host: { name: 'Penjaga', info: 'Tanam pertahanan dan jaga segel sampai waktu habis.' },
   biksu: { name: 'Biksu', info: 'Tarik garis ke hantu Asia Tenggara, dan tekan Aura Penenang untuk memperlambat hantu.' },
   ghost_all: { name: 'Panglima Hantu', info: 'Kirim hantu dari sisi kanan dan pecahkan Segel Raja Hantu sebelum waktu habis.' },
-  ghost_id: { name: 'Panglima Lokal', info: 'Kirim hantu Indonesia. Rebut serangan terakhir ke segel sebelum Panglima Asia Tenggara.' },
-  ghost_sea: { name: 'Panglima Asia Tenggara', info: 'Kirim hantu Asia Tenggara. Rebut serangan terakhir ke segel sebelum Panglima Lokal.' },
+  ghost_id: { name: 'Panglima Lokal', info: 'Kirim hantu Indonesia. Rusak segel lebih banyak daripada Panglima Asia Tenggara.' },
+  ghost_sea: { name: 'Panglima Asia Tenggara', info: 'Kirim hantu Asia Tenggara. Rusak segel lebih banyak daripada Panglima Lokal.' },
 };
 const all = SUMMON_ORDER, from = (origin) => all.filter((t) => GHOSTS[t].origin === origin);
 export const DECKS = { ghost_all: all, ghost_id: from('ID'), ghost_sea: from('SEA') };
@@ -159,11 +170,20 @@ export const MODES = {
   duel: { title: 'Main Ber-2', seats: ['ghost_all'], rules: {} },
   // Panglima melawan dua orang, jadi Energi Mistisnya mengalir 25% lebih deras.
   // Tanaman dan bola energi langit sedikit dipercepat agar tidak berat sebelah.
-  coop: { title: 'Main Ber-3: Co-op 2v1', seats: ['biksu', 'ghost_all'], rules: { regen: DUEL.regen * 1.25, fog: DUEL.fog * 1.25, biksuAt: 0, fire: 1.1, sky: 8 } },
-  // energy, fog, dan regen berlaku untuk masing-masing Panglima
-  race: { title: 'Main Ber-3: Rebutan Raja Hantu', seats: ['ghost_id', 'ghost_sea'], rules: { energy: 150, regen: 5, fog: 900 } },
+  coop: { title: 'Main Ber-3: Co-op 2v1', solo: 'ghost_all', seats: ['biksu', 'ghost_all'], rules: { regen: DUEL.regen * 1.25, fog: DUEL.fog * 1.25, biksuAt: 0, fire: 1.1, sky: 8 } },
+  // energy, fog, dan regen berlaku untuk masing-masing Panglima. Saat segel pecah, Panglima dengan
+  // kerusakan terbanyak menang; bonus = nilai tambahan untuk serangan terakhir.
+  race: { title: 'Main Ber-3: Rebutan Raja Hantu', solo: 'host', seats: ['ghost_id', 'ghost_sea'], rules: { energy: 210, regen: 6.7, fog: 1250, bonus: 75 } },
 };
 // Aura Penenang milik Biksu: semua hantu di jalur target dan jalur sebelahnya melambat.
+// Kemampuan pamungkas pihak yang sendirian. Terisi sampai 100: pelan dengan sendirinya (trickle per
+// detik) dan cepat saat terdesak. fallen = isi per Energi Mistis hantu yang kalah, seal = per HP segel
+// yang hilang, lost = per energi tanaman yang hancur.
+export const FURY = {
+  trickle: 0.8,
+  ghost_all: { name: 'Amukan Raja Hantu', fallen: 0.07, time: 6, rate: 1.35 },
+  host: { name: 'Bedug Subuh', seal: 0.3, lost: 0.12, push: 3, damage: 60, slow: 3 },
+};
 export const AURA = { cooldown: 12, slow: 3, width: TILE * 1.3 };
 
 // ---------- Kampanye Jaga Malam ----------

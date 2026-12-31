@@ -121,6 +121,8 @@ export class AudioEngine {
     for (let i = 0; i < n; i++) { const f = 1500 + Math.random() * 2200; this.tone(f, f * 0.93, 0.22, 0.05, 'triangle', i * (big ? 0.12 : 0.035)); }
     this.tone(150, 62, 0.22, big ? 0.36 : 0.2); this.hiss('highpass', 3200, 5200, 0.12, 0.09);
   }
+  // bedug: tiga pukulan kulit besar yang makin rapat
+  bedug() { if (this.ready('bedug', 0.5)) for (const d of [0, 0.32, 0.54]) { this.tone(96, 44, 0.75, 0.5, 'sine', d); this.tone(180, 70, 0.14, 0.2, 'triangle', d); } }
   slam() { if (this.ready('slam', 0.2)) { this.tone(110, 28, 0.7, 0.5); this.hiss('lowpass', 700, 90, 0.5, 0.4); } }
   // Raja Hantu bebas: ledakan kaca, gong besar, lalu paduan nada yang naik
   freedom() {

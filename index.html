@@ -24,7 +24,7 @@
     </div>
     <p id="role"></p>
     <div id="monk" hidden><p id="target" role="status" hidden></p><button id="aura" type="button" title="Perlambat hantu di jalur target (Spasi)"><b>Aura Penenang</b><span id="auraTime">Spasi</span><i id="auraCool"></i></button></div>
-    <div id="progress"><span id="wave">Persiapan</span><div id="bar" role="progressbar" aria-label="Hantu diusir" aria-valuemin="0" aria-valuemax="100"><div id="fill"></div></div><div id="boss" hidden><span id="bossName"></span><div><div id="bossFill"></div></div></div><div id="guards"><div id="ustad" hidden></div><div id="biksu" hidden>Biksu [SEA - Tarik Garis]</div><div id="fog" hidden></div><div id="race" hidden></div><div id="crew" hidden><span></span><span></span></div><div id="ping" hidden>Ping ...</div></div></div>
+    <div id="progress"><span id="wave">Persiapan</span><div id="bar" role="progressbar" aria-label="Hantu diusir" aria-valuemin="0" aria-valuemax="100"><div id="fill"></div></div><div id="boss" hidden><span id="bossName"></span><div><div id="bossFill"></div></div></div><div id="guards"><div id="ustad" hidden></div><div id="biksu" hidden>Biksu [SEA - Tarik Garis]</div><div id="fog" hidden></div><div id="race" hidden></div><button id="fury" type="button" hidden><b></b><i></i></button><div id="crew" hidden><span></span><span></span></div><div id="ping" hidden>Ping ...</div></div></div>
     <div id="clock" role="timer" aria-label="Sisa waktu" hidden></div>
     <p id="hint" role="status"></p>
     <div id="notice" aria-live="polite"><strong id="noticeTitle"></strong><span id="noticeSub"></span></div>
@@ -45,7 +45,7 @@
           <h2>Jaga Malam</h2><h3>Main sebagai penjaga</h3>
           <p>Tanam pertahanan dan tahan gelombang hantu sebelum mereka mencapai rumah. Ustad dan Biksu akan membantu.</p>
           <div class="pair"><button id="campaign" class="stage night" type="button"><b>Kampanye</b><span id="campaignInfo"></span></button>
-          <button id="play" class="stage night" type="button"><b>Main Cepat</b><span>Satu malam, empat wave</span></button></div>
+          <button id="play" class="stage night" type="button"><b>Main Cepat</b><span id="weton"></span></button></div>
         </section>
         <section>
           <h2>Bebaskan Raja Hantu</h2><h3>Main sebagai penyerang</h3>
@@ -85,8 +85,8 @@
       <div id="choose">
         <p id="hostHint"></p>
         <form id="modePick" hidden>
-          <label><input type="radio" name="mode" value="coop" checked><span><b>Co-op 2v1</b>Penjaga dan Biksu melawan satu Panglima Hantu</span></label>
-          <label><input type="radio" name="mode" value="race"><span><b>1v1v1 Rebutan Raja Hantu</b>Panglima Lokal dan Asia Tenggara berebut serangan terakhir ke segel</span></label>
+          <label><input type="radio" name="mode" value="coop" checked><span><b>Co-op 2v1</b>Penjaga dan Biksu melawan satu Panglima yang memegang Amukan Raja Hantu</span></label>
+          <label><input type="radio" name="mode" value="race"><span><b>1v1v1 Rebutan Raja Hantu</b>Dua Panglima berlomba merusak segel. Penjaga sendirian, tetapi memegang Bedug Subuh</span></label>
         </form>
         <button id="makeRoom" class="big" type="button">Buat Room</button>
         <small>Kamu jadi Penjaga</small>

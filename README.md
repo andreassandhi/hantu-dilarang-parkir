@@ -59,7 +59,13 @@ Stage terbuka satu per satu. Tiap stage membawa hal baru dan tiga bintang: menan
 | 9. Pasukan Gabungan | Serbuan berpasangan yang memusat di dua jalur, mini boss Hantu Raya Lv.3 |
 | 10. Malam Raja Hantu | Boss tiga fase |
 
-Isi stage diatur di `NIGHTS` dalam `src/config.js`. **Main Cepat** adalah malam empat wave yang lama.
+Isi stage diatur di `NIGHTS` dalam `src/config.js`. **Main Cepat** adalah malam empat wave dengan tema harian.
+
+**Tema harian** (`src/weton.js`) dihitung dari tanggal di perangkat memakai kalender Jawa dan berganti pukul 18.00, karena hari Jawa berganti saat magrib. Pasaran memilih hantu pemimpin, yang juga datang sebagai mini boss Lv.3 di wave terakhir; hari memilih pendampingnya. Jumat Kliwon dan Selasa Kliwon berkabut. Pasangan hantunya karangan game ini.
+
+| Legi | Pahing | Pon | Wage | Kliwon |
+| --- | --- | --- | --- | --- |
+| Pocong | Banaspati | Tuyul | Lampor | Kuntilanak |
 
 **Raja Hantu** (`src/kingFight.js`, angka di `KING`):
 
@@ -102,10 +108,11 @@ HP terisi penuh saat melebur. Di mode online hanya 15% dari HP yang hilang yang 
 Pilih kartu hantu di bawah, lalu klik lingkaran ungu di sisi kanan salah satu jalur. Tembus halaman Pak Ustad dan pecahkan Segel Raja Hantu di dekat teras.
 
 - **Energi Mistis** datang dari kabut malam yang jumlahnya terbatas dan dari menghancurkan tanaman lawan. Kalah bila energi habis dan tidak ada hantu tersisa.
-- Hantu **ID** rawan doa Ustad. Hantu **SEA** kebal Ustad, tetapi diincar Biksu (Stage 2 dan 3).
+- Hantu **ID** rawan doa Ustad. Hantu **SEA** kebal Ustad, tetapi diincar Biksu (Stage 3 ke atas).
 - Biksu mengincar satu hantu sampai kalah, jadi hantu SEA murah bisa menjadi umpan.
 - Petasan terkubur sebagai ranjau. Pancing dengan Tuyul.
-- Jalur terdepan paling dekat ke segel. Di Stage 3 tanaman yang hancur ditanam lagi memakai panen Bunga Melati.
+- Jalur terdepan paling dekat ke segel. Di Stage 4 dan 6 tanaman yang hancur ditanam lagi memakai panen Bunga Melati.
+- **Kemenyan** (Stage 5 dan 6) memberi energi tiap 5 detik, tetapi tiap kepulan 10% lebih kecil dari sebelumnya sampai habis. Menunggu terlalu lama merugikan.
 
 Biaya kartu, denah, dan tingkat kesulitan ada di `SUMMONS`, `OFFENSE`, dan `STAGES` di `src/config.js`.
 
@@ -131,11 +138,14 @@ Pilih **Main Ber-3**, tentukan mode, lalu **Buat Room** dan kirim satu link ke k
 | 1v1v1 Rebutan Raja Hantu | Penjaga | Panglima Lokal (hantu ID) | Panglima Asia Tenggara (hantu SEA) |
 
 - **Biksu** hadir sejak awal. Tarik garis ke hantu SEA, dan tekan `Spasi` untuk **Aura Penenang**: hantu di jalur target dan jalur sebelahnya melambat 3 detik, jeda 12 detik. Tanpa target terkunci, aura mengikuti jalur hantu terdepan.
-- Di 1v1v1 tiap Panglima punya energi sendiri. Yang mendaratkan **serangan terakhir** ke segel menang. Penjaga menang bila waktu habis.
+- Di 1v1v1 tiap Panglima punya energi sendiri. Saat segel pecah, Panglima yang **paling banyak merusak segel** menang; serangan terakhir memberi bonus 75. Penjaga menang bila waktu habis.
+- Pihak yang sendirian memegang **kemampuan pamungkas** (`FURY`). Isinya bertambah pelan dengan sendirinya dan cepat saat ia terdesak; tekan `Spasi` saat penuh. Pemain lain melihat isinya sebagai peringatan.
+  - 2v1, Panglima: **Amukan Raja Hantu**. Selama 6 detik semua hantunya 35% lebih cepat dan lebih ganas, serta kebal perlambatan.
+  - 1v1v1, Penjaga: **Bedug Subuh**. Semua hantu di halaman terpukul mundur, terluka, dan melambat 3 detik.
 - Pemain yang terputus tidak menghentikan permainan. Penjaga memegang Biksu selama P2 pergi, dan waktu ditahan bila tidak ada Panglima yang tersambung. Setelah 30 detik kursinya dibuka, dan siapa pun bisa masuk lewat link yang sama.
 - Kalau Penjaga yang terputus, tamu menunggu 30 detik karena simulasinya berjalan di sana.
 
-Host memeriksa setiap perintah menurut peran pengirimnya: `SUMMON_GHOST` hanya untuk Panglima, `SET_BIKSU_TARGET` dan `CAST_AURA` hanya untuk Biksu. Peran dan angkanya ada di `ROLES`, `MODES`, dan `AURA` di `src/config.js`.
+Host memeriksa setiap perintah menurut peran pengirimnya: `SUMMON_GHOST` hanya untuk Panglima, `SET_BIKSU_TARGET` dan `CAST_AURA` hanya untuk Biksu, `CAST_FURY` hanya untuk pihak yang sendirian. Peran dan angkanya ada di `ROLES`, `MODES`, `AURA`, dan `FURY` di `src/config.js`.
 
 ## Teknis online
 
@@ -163,6 +173,7 @@ src/duelMode.js       online: aturan di host, cermin halus di layar tamu
 src/lobby.js          room, peran, kesiapan, jeda bersama, putus sambung
 src/progress.js       bintang, stage yang terbuka, dan rekor Malam Tanpa Akhir
 src/kingFight.js      boss Stage 10
+src/weton.js          tema harian Main Cepat dari kalender Jawa
 src/stats.js          hitungan main global (Abacus) dan cadangan localStorage
 src/network.js        pembungkus PeerJS, satu host dengan satu atau dua tamu
 src/audio.js          synthesizer Web Audio

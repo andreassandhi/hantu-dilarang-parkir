@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { pbr, dotTexture } from './textures.js';
+import { pbr, dotTexture, moonTexture } from './textures.js';
 import { ROWS, COLS, TILE, colToX, rowToZ } from './config.js';
 
 // Kepemilikan resource: geometri, tekstur, dan material dasar dipakai bersama
@@ -118,7 +118,8 @@ const MATS = {
   pistil: () => glow(0xffb52e, 1.4, 0x8a5a10),
   orbCore: () => glow(0xffe08a, 2.2, 0x332200),
   orbHalo: () => { const m = new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }); m.userData.glow = true; return m; },
-  lamp: () => glow(0xffa040, 5, 0x331800),
+  lamp: () => glow(0xffaa44, 5.2, 0x3a1c00),
+  windowWarm: () => glow(0xffbe5c, 1.45, 0x422408),
   spark: () => glow(0xffb040, 7, 0x000000),
   eyeRed: () => glow(0xff2408, 7, 0x100000),
   eyeDim: () => glow(0xffd9a0, 0.7, 0x000000),
@@ -169,7 +170,7 @@ const MATS = {
   banaFlame: () => glow(0xff6a0a, 0.95, 0x501400),
   auraCyan: () => aura(0x8fd8e8, 0.16),
   auraMint: () => aura(0x7dff7a, 0.2),
-  paint: () => painted(0.1), paintEye: () => painted(0.12, { roughness: 0.3 }), paintLit: () => painted(0.6), paintDark: () => painted(0.12, { roughness: 0.65 }, 0x1d3a48),
+  paint: () => painted(0.14, {}, 0x263654), paintEye: () => painted(0.14, { roughness: 0.28 }), paintLit: () => painted(0.65), paintDark: () => painted(0.16, { roughness: 0.62 }, 0x2c4e64),
   eyeLampor: () => glow(0x5dff5a, 1.5, 0x0a2a08), flameTeal: () => glow(0x2fd8e0, 1.3, 0x06343a),
   auraHaze: () => Object.assign(glow(0xb79ad8, 0.6, 0x2a2038), { transparent: true, opacity: 0.6, depthWrite: false }),
   paintKrasue: () => painted(0.3, {}, 0x3adf4a), paintFire: () => painted(0.62, { roughness: 1 }),
@@ -585,6 +586,14 @@ export function createGrave(i = 0) {
   mesh(bake('gundukan', () => [at(sph(1, 20, 10), [0, 0, 0.12], [0, 0, 0], [0.82, 0.2, 0.74])]), 'soil', g);
   mesh(graveGeo(), 'stone', g, { p: [0, 0.08, -0.38], r: [-0.08, sin(i * 2.3) * 0.18, sin(i * 1.7) * 0.1] });
   return g;
+}
+
+// Kemenyan di anglo tanah liat: sumber Energi Mistis pihak hantu di stage akhir.
+export function createIncense() {
+  const g = new THREE.Group();
+  mesh(bake('anglo', () => [at(lathe([[0.3, 0], [0.34, 0.06], [0.2, 0.2], [0.22, 0.34], [0.5, 0.56], [0.54, 0.74], [0.46, 0.74], [0.38, 0.6], [0.01, 0.56]], 24))]), 'clay', g);
+  const coals = mesh(bake('bara', () => [0, 1, 2, 3, 4, 5].map((i) => at(new THREE.IcosahedronGeometry(0.14, 0), [cos(i * 1.05) * (i ? 0.22 : 0), 0.68, sin(i * 1.05) * (i ? 0.22 : 0)], [i, i * 2, 0]))), 'glowOrange', g, { shadow: false });
+  return finalize(g, { coals });
 }
 
 // ---------- Segel Raja Hantu ----------
@@ -1289,6 +1298,11 @@ function makeHouse(parent) {
   }), 'woodDark', g);
   mesh(bake('houseWall', () => [at(box(0.18, H, D - 0.4), [-0.4, 0.5 + H / 2, 0]), at(box(2.2, H, 0.18), [-1.5, 0.5 + H / 2, D / 2 - 0.2]), at(box(2.2, H, 0.18), [-1.5, 0.5 + H / 2, -D / 2 + 0.2])]), 'wood', g);
   mesh(bake('houseDoor', () => [at(box(0.1, 2.5, 1.7), [-0.27, 1.8, 0]), at(box(0.1, 1.2, 1.3), [-0.27, 2.2, -3.6]), at(box(0.1, 1.2, 1.3), [-0.27, 2.2, 3.6])]), 'bambooDry', g);
+  // cahaya hangat jendela rumah kampung agar teras terasa hidup dan akrab
+  mesh(bake('houseWindowWarm', () => [
+    at(box(0.06, 0.94, 1.04), [-0.23, 2.2, -3.6]),
+    at(box(0.06, 0.94, 1.04), [-0.23, 2.2, 3.6]),
+  ]), 'windowWarm', g, { shadow: false });
   // atap limasan bertingkat dua
   const roof = (w, d, y0, y1, top) => {
     const a = w / 2, b = d / 2, c = a * top, e = b - (a - c);
@@ -1313,10 +1327,13 @@ function makeHouse(parent) {
       ...[0, 1, 2, 3, 4, 5].map((i) => at(cyl(0.016, 0.016, 0.46, 4), [cos((i * PI) / 3) * 0.2, -0.03, sin((i * PI) / 3) * 0.2])),
     ]), 'woodDark', l, { shadow: false });
     const flame = mesh(bake('lampFlame', () => [at(sph(0.13, 12, 10), [0, -0.04, 0], [0, 0, 0], [1, 1.35, 1])]), mat('lamp').clone(), l, { shadow: false });
-    const light = new THREE.PointLight(0xff9a45, 38, 13, 1.7);
+    const halo = new THREE.Sprite(aura(0xffaa44, 0.32));
+    halo.position.set(0, -0.04, 0); halo.scale.set(1.5, 1.5, 1);
+    l.add(halo);
+    const light = new THREE.PointLight(0xffa44c, 42, 14.5, 1.65);
     light.position.set(0.3, -0.1, 0);
     l.add(light);
-    return { group: l, flame, light, seed: z };
+    return { group: l, flame, halo, light, seed: z };
   });
   return lanterns;
 }
@@ -1383,13 +1400,50 @@ function makeFireflies(parent, count = 60) {
   };
 }
 
+function makeKentongan(parent) {
+  // kentongan bambu khas pos ronda kampung di pinggir teras (di luar petak main)
+  const g = pivot(parent, [-10.4, 0, -5.8]);
+  g.rotation.y = 0.25;
+  mesh(bake('kentonganFrame', () => [
+    at(cyl(0.06, 0.08, 2.1, 8), [0, 1.05, 0]),
+    at(cyl(0.05, 0.05, 0.9, 8), [0.35, 2.02, 0], [0, 0, PI / 2]),
+    at(box(0.55, 0.08, 0.45), [0.32, 2.18, 0], [0, 0, -0.18]),
+  ]), 'woodDark', g);
+  const body = pivot(g, [0.48, 1.98, 0]);
+  mesh(bake('kentonganTube', () => [
+    at(cyl(0.015, 0.015, 0.28, 6), [0, -0.14, 0]),
+    at(cyl(0.14, 0.15, 0.72, 12), [0, -0.62, 0]),
+    at(box(0.06, 0.36, 0.16), [0.11, -0.62, 0]),
+  ]), 'bamboo', body);
+  // lentera kecil hangat di tiang ronda
+  mesh(bake('rondaLamp', () => [at(sph(0.1, 10, 8), [-0.08, 1.78, 0.12])]), 'lamp', g, { shadow: false });
+  const h = new THREE.Sprite(aura(0xffb44c, 0.28));
+  h.position.set(-0.08, 1.78, 0.12); h.scale.set(1.2, 1.2, 1);
+  g.add(h);
+  return body;
+}
+
+function makeStars(parent, count = 85) {
+  const rnd = seeded(1337), pos = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    pos[i * 3] = (rnd() - 0.5) * 140;
+    pos[i * 3 + 1] = 15 + rnd() * 36;
+    pos[i * 3 + 2] = -52 - rnd() * 34;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffecc2, size: 0.36, map: dotTexture(), transparent: true, opacity: 0.65, depthWrite: false, fog: false }));
+  pts.frustumCulled = false;
+  parent.add(pts);
+}
+
 export function createEnvironment() {
   const group = new THREE.Group(), rnd = seeded(2026);
 
   // halaman luar
   const ground = mesh(bake('ground', () => [at(new THREE.PlaneGeometry(120, 120), [0, -0.12, 0], [-PI / 2, 0, 0])]), mat('soil').clone(), group);
   for (const k of ['map', 'bumpMap', 'roughnessMap']) { ground.material[k] = ground.material[k].clone(); ground.material[k].repeat.set(26, 26); }
-  ground.material.color.set(0x8c9a8a);
+  ground.material.color.set(0x949e8a);
   ground.castShadow = false;
   mesh(bake('bed', () => [at(box(COLS * TILE + 1.3, 0.2, ROWS * TILE + 1.3), [0, -0.1, 0])]), 'soil', group).castShadow = false;
 
@@ -1423,19 +1477,28 @@ export function createEnvironment() {
   instanced(graveGeo(), 'stone', graves, group);
 
   makeFence(group);
-  const lanterns = makeHouse(group), sway = makeTrees(group), flies = makeFireflies(group);
+  const lanterns = makeHouse(group), sway = makeTrees(group), flies = makeFireflies(group), kentongan = makeKentongan(group);
+  makeStars(group);
 
-  const moon = mesh(bake('moon', () => [at(sph(3.2, 24, 18))]), new THREE.MeshBasicMaterial({ color: 0xb9c4d4, fog: false }), group, { shadow: false, p: [18, 26, -62] });
+  // bulan purnama krem-emas hangat khas poster korek api retro Indonesia
+  const moon = mesh(bake('moon', () => [at(sph(3.8, 24, 18))]), new THREE.MeshBasicMaterial({ map: moonTexture(), color: 0xfff0cc, fog: false }), group, { shadow: false, p: [18, 25, -62] });
   moon.receiveShadow = false;
+  const moonHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTexture(), color: 0xffd27a, opacity: 0.32, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  moonHalo.position.set(18, 25, -63); moonHalo.scale.set(22, 22, 1);
+  group.add(moonHalo);
 
   return {
     group, lanterns,
     update(t) {
       flies(t);
+      kentongan.rotation.z = sin(t * 1.1) * 0.045;
+      const mh = 21.5 + sin(t * 0.6) * 1.0;
+      moonHalo.scale.set(mh, mh, 1);
       sway.forEach((c, i) => { c.rotation.z = sin(t * 0.7 + i * 1.7) * 0.04; c.rotation.x = cos(t * 0.5 + i) * 0.03; });
       lanterns.forEach((l) => {
         const f = 0.88 + 0.08 * sin(t * 9 + l.seed) + 0.06 * sin(t * 23 + l.seed * 3);
-        l.light.intensity = 38 * f; l.flame.material.emissiveIntensity = 5 * f;
+        l.light.intensity = 42 * f; l.flame.material.emissiveIntensity = 5.2 * f;
+        l.halo.scale.setScalar(1.42 + 0.2 * f);
         l.group.rotation.x = sin(t * 0.9 + l.seed) * 0.05;
       });
     },

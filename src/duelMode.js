@@ -4,7 +4,7 @@
 // `link` disediakan lobby: { send(msg), askPause(p), ended(), present(role) }.
 import * as THREE from 'three';
 import { OffenseMode } from './offenseMode.js';
-import { ROWS, COLS, TILE, UNITS, UNIT_ORDER, GHOSTS, SUMMONS, SUMMON_ORDER, OFFENSE, DUEL, USTAD, MODES, DECKS, ROLES, AURA, colToX, rowToZ } from './config.js';
+import { ROWS, COLS, TILE, UNITS, UNIT_ORDER, GHOSTS, SUMMONS, SUMMON_ORDER, OFFENSE, DUEL, USTAD, MODES, DECKS, ROLES, AURA, FURY, colToX, rowToZ } from './config.js';
 
 const { min, max, sin, round, abs } = Math;
 const cheapest = (deck) => min(...deck.map((t) => SUMMONS[t].cost));
@@ -21,6 +21,32 @@ class Duel extends OffenseMode {
     this.left = this.stage.time; this.prep = this.stage.prep; this.reason = '';
     this.aura = 0; // sisa jeda Aura Penenang
     this.damage = { ghost_id: 0, ghost_sea: 0 }; this.lastHit = ''; // hanya dipakai 1v1v1
+    this.solo = MODES[mode].solo || ''; // pihak yang sendirian
+    this.fury = 0; this.rage = 0; this.spark = 0; // isi kemampuan pamungkas dan sisa detik Amukan
+  }
+  // Panglima yang memenangkan 1v1v1: kerusakan terbanyak, seri jatuh ke serangan terakhir.
+  get leader() {
+    const { ghost_id: a, ghost_sea: b } = this.damage;
+    return this.mode !== 'race' || round(a) === round(b) ? this.lastHit : a > b ? 'ghost_id' : 'ghost_sea';
+  }
+  whyFury() { return this.prep > 0 ? 'Pertandingan belum mulai' : this.fury < 100 ? `${FURY[this.solo].name} belum penuh` : !this.game.ghosts.some((g) => !g.dying) ? 'Belum ada hantu di halaman' : ''; }
+  // Tampilan kemampuan pamungkas, sama di semua layar.
+  unleash() {
+    const { game } = this, mine = this.part === this.solo;
+    if (this.solo === 'host') {
+      for (let r = 0; r < ROWS; r++) for (let x = colToX(0); x <= colToX(COLS - 1) + 2; x += 1.4) game.fx.calm(v.set(x, 0.3, rowToZ(r)));
+      game.audio.bedug();
+      game.hooks.notice('Bedug Subuh!', mine ? 'Semua hantu terpukul mundur' : 'Semua hantu di halaman terpukul mundur');
+    } else {
+      game.audio.freedom();
+      game.hooks.notice('Amukan Raja Hantu!', mine ? 'Pasukanmu lebih ganas dan kebal perlambatan' : `Hantu lebih ganas dan kebal perlambatan selama ${FURY.ghost_all.time} detik`, true);
+    }
+    game.fx.shake = max(game.fx.shake, 0.5);
+  }
+  animate(dt) {
+    super.animate(dt);
+    this.rage = max(0, this.rage - dt); this.spark -= dt;
+    if (this.rage > 0 && this.spark <= 0) { this.spark = 0.07; for (const g of this.game.ghosts) if (!g.dying) this.game.fx.ember(v.set(g.x, 1, g.z)); }
   }
   // Pemain 2 sedang memegang Biksu.
   get partner() { return MODES[this.mode].seats.includes('biksu') && this.link.present('biksu'); }
@@ -55,13 +81,40 @@ export class DuelHost extends Duel {
   // Penjaga menarik garis Biksu sendiri kecuali Pemain 2 memegangnya.
   get monk() { return !this.partner; }
   intro() { return ['Kamu Penjaga', `Lindungi Segel Raja Hantu selama ${this.stage.time / 60} menit`]; }
-  record(event) { this.events?.push(event); }
+  record(event) {
+    this.events?.push(event);
+    if (event[0] !== 'fell' || this.solo !== 'ghost_all') return;
+    const g = this.game.ghosts.find((x) => x.id === event[1]);
+    if (g) this.charge(SUMMONS[g.type].cost * g.souls * FURY.ghost_all.fallen);
+  }
+  charge(n) { if (this.rage <= 0) this.fury = min(100, this.fury + n); }
+  cast() {
+    const { game } = this;
+    if (this.solo !== 'host' || game.state !== 'playing' || game.paused) return;
+    const why = this.whyFury();
+    if (why) { game.audio.deny(); return game.hooks.deny('', why); }
+    this.castFury();
+  }
+  castFury() {
+    if (this.whyFury()) return;
+    this.fury = 0;
+    this.record(['fury', 0, 0]);
+    this.unleash();
+    if (this.solo !== 'host') { this.rage = FURY.ghost_all.time; return; }
+    const { push, damage, slow } = FURY.host;
+    for (const g of [...this.game.ghosts]) {
+      if (g.dying) continue;
+      if (!g.breach) g.push = (g.push || 0) + push;
+      this.game.hurtGhost(g, damage, slow);
+    }
+  }
 
   // Perintah tamu selalu diperiksa ulang di sini, termasuk hak perannya.
   command(m, role) {
     const { game } = this;
     if (game.state !== 'playing' || game.paused || this.prep > 0) return;
     if (m.t === 'SUMMON_GHOST') this.summon(m.type, m.row, this.purses[role]);
+    else if (m.t === 'CAST_FURY') { if (role === this.solo) this.castFury(); }
     else if (role !== 'biksu' || !game.biksu) return;
     else if (m.t === 'SET_BIKSU_TARGET') { const g = game.ghosts.find((x) => x.id === m.id); if (g) game.lockTarget(g); }
     else if (m.t === 'CAST_AURA') this.castAura();
@@ -88,6 +141,7 @@ export class DuelHost extends Duel {
 
   hurtSeal(amount, loud, g) {
     if (g && !this.seal.dead) { this.lastHit = this.owner(g); this.damage[this.lastHit] += min(amount, this.seal.hp); }
+    if (this.solo === 'host') this.charge(min(amount, this.seal.hp) * FURY.host.seal);
     super.hurtSeal(amount, loud);
   }
   // Petasan yang meledak sendiri bukan jarahan.
@@ -95,6 +149,7 @@ export class DuelHost extends Duel {
     if (exploded) return;
     const purse = this.purses[g ? this.owner(g) : this.commanders[0]];
     if (purse) purse.mystic += OFFENSE.loot[u.type];
+    if (this.solo === 'host') this.charge(UNITS[u.type].cost * FURY.host.lost);
     this.showLoot(u, 'Dijarah!');
   }
 
@@ -109,6 +164,7 @@ export class DuelHost extends Duel {
       // waktu ditahan selama tidak ada satu pun Panglima yang tersambung
       if (this.commanders.some((r) => this.link.present(r))) this.left = max(0, this.left - dt);
       for (const p of purses) { const gain = min(p.fog, this.stage.regen * dt); p.fog -= gain; p.mystic += gain; }
+      if (this.solo) this.charge(FURY.trickle * dt);
       if (!game.biksu && this.stage.time - this.left >= this.stage.biksuAt) game.spawnBiksu(this.stage.biksu, false);
     }
     this.animate(dt);
@@ -131,7 +187,7 @@ export class DuelHost extends Duel {
     this.link.send({
       t: 'state', c: r2(this.clock), left: r2(this.left), prep: r2(this.prep),
       purse: Object.fromEntries(Object.entries(this.purses).map(([r, p]) => [r, [r2(p.mystic), r2(p.fog), ...p.deck.map((t) => r2(p.cool[t]))]])),
-      aura: r2(this.aura), hit: this.lastHit, dmg: [round(this.damage.ghost_id), round(this.damage.ghost_sea)], seal: r2(this.seal.hp), sent: this.sent,
+      aura: r2(this.aura), fury: [round(this.fury), r2(this.rage)], hit: this.lastHit, dmg: [round(this.damage.ghost_id), round(this.damage.ghost_sea)], seal: r2(this.seal.hp), sent: this.sent,
       units: game.units.filter((u) => !u.dead).map((u) => [u.id, UNIT_ORDER.indexOf(u.type), u.col, u.row, Math.ceil(u.hp)]),
       ghosts: game.ghosts.filter((g) => !g.dying).map((g) => [g.id, SUMMON_ORDER.indexOf(g.type), g.row, r2(g.x), r2(g.z), g.slow > 0 ? 1 : 0, g.breach && g.biting ? 1 : 0, g.tier]),
       ustad: ustad.level, biksu: biksu ? 1 : 0, biksuTargetId: biksu?.target && !biksu.target.dying ? biksu.target.id : null,
@@ -141,7 +197,7 @@ export class DuelHost extends Duel {
     this.events = [];
   }
 
-  free() { super.free(); this.sync(); }
+  free() { if (this.lastHit in this.damage) this.damage[this.lastHit] += this.stage.bonus; super.free(); this.sync(); }
   concluded() { this.conclude(false, 'seal'); }
 }
 
@@ -169,7 +225,7 @@ export class DuelGuest extends Duel {
   get role() { return 'guest'; }
   get monk() { return this.part === 'biksu'; }
   intro() {
-    const sub = this.monk ? 'Tarik garis ke hantu [SEA]. Tekan Spasi untuk Aura Penenang' : this.mode === 'race' ? 'Serangan terakhir ke segel menentukan pemenang' : `Pecahkan Segel Raja Hantu dalam ${this.stage.time / 60} menit`;
+    const sub = this.monk ? 'Tarik garis ke hantu [SEA]. Tekan Spasi untuk Aura Penenang' : this.mode === 'race' ? 'Perusak segel terbanyak menang. Serangan terakhir memberi bonus' : `Pecahkan Segel Raja Hantu dalam ${this.stage.time / 60} menit`;
     return [`Kamu ${ROLES[this.part].name}`, sub];
   }
 
@@ -177,11 +233,19 @@ export class DuelGuest extends Duel {
   aimed(g) { this.wish = { id: g.id, until: this.local + 0.6 }; this.link.send({ t: 'SET_BIKSU_TARGET', id: g.id }); }
   cast() {
     const { game } = this;
+    if (this.part === this.solo) return this.castFury();
     if (!this.monk || game.state !== 'playing' || game.paused) return;
     const why = this.aura > 0 ? 'Aura Penenang belum siap' : !game.ghosts.some((g) => !g.dying) ? 'Belum ada hantu di halaman' : '';
     if (why) { game.audio.deny(); return game.hooks.deny('', why); }
     this.link.send({ t: 'CAST_AURA' });
     this.aura = 0.6; // tombol dikunci sebentar; jeda pasti datang di potret berikutnya
+  }
+  castFury() {
+    const { game } = this, why = this.whyFury();
+    if (game.state !== 'playing' || game.paused) return;
+    if (why) { game.audio.deny(); return game.hooks.deny('', why); }
+    this.link.send({ t: 'CAST_FURY' });
+    this.fury = 0;
   }
 
 
@@ -230,7 +294,7 @@ export class DuelGuest extends Duel {
     const drift = s.c - this.local;
     this.offset = this.offset === null || Math.abs(drift - this.offset) > 0.6 ? drift : this.offset + (drift - this.offset) * 0.08;
     this.left = s.left; this.prep = s.prep; this.sent = s.sent;
-    this.aura = s.aura; this.aimHp = s.aim; this.lastHit = s.hit;
+    this.aura = s.aura; [this.fury, this.rage] = s.fury; this.aimHp = s.aim; this.lastHit = s.hit;
     [this.damage.ghost_id, this.damage.ghost_sea] = s.dmg;
     if (s.purse[this.part]) {
       const [mystic, fog, ...cool] = s.purse[this.part];
@@ -285,6 +349,7 @@ export class DuelGuest extends Duel {
       else if (kind === 'lost' && u && !u.dead) game.loseUnit(u, how);
       else if (kind === 'boom' && u && !u.dead) game.explode(u);
       else if (kind === 'aura') this.calm(how);
+      else if (kind === 'fury') this.unleash();
       else if (kind === 'pray' && g && !g.dying) game.pray(game.ustad, USTAD.levels[game.ustad.level - 1], g);
       else if (kind === 'fell' && g && !g.dying) { g.prayed = how === 1; g.sealed = how === 2; game.fell(g); }
     }
@@ -311,7 +376,7 @@ export class DuelGuest extends Duel {
   }
 
   ended(reason) { if (this.game.state === 'playing') this.conclude(this.monk, reason); }
-  concluded() { this.conclude(this.lastHit === this.part, 'seal'); }
+  concluded() { this.conclude(this.leader === this.part, 'seal'); }
 
   dispose() {
     super.dispose();

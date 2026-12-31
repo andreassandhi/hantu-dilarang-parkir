@@ -2,8 +2,8 @@
 // Energi Mistis, Segel Raja Hantu, dan adegan kemenangan. game.js tetap memegang
 // pergerakan, tembakan, dan render yang dipakai bersama kedua mode.
 import * as THREE from 'three';
-import { createGhostKingSealModel, createTargetRing } from './models.js';
-import { ROWS, COLS, UNITS, GHOSTS, SUMMONS, SUMMON_ORDER, OFFENSE, STAGES, SPAWN_X, FIRE_X, colToX, rowToZ } from './config.js';
+import { createGhostKingSealModel, createTargetRing, createIncense } from './models.js';
+import { ROWS, COLS, UNITS, GHOSTS, SUMMONS, SUMMON_ORDER, OFFENSE, STAGES, INCENSE_OUT, SPAWN_X, FIRE_X, colToX, rowToZ } from './config.js';
 
 const { sin, cos, min, max, random, PI } = Math;
 const LETTERS = { M: 'melati', B: 'bambu', K: 'kendi', W: 'bawang', P: 'petasan' };
@@ -30,6 +30,13 @@ export class OffenseMode {
     // bentuknya mirip unit supaya serangan hantu memakai jalur kerusakan yang sama
     this.seal = { isSeal: true, obj, x, z, hp: this.stage.seal, max: this.stage.seal, flash: 0, shake: 0, dead: false, def: { height: 2.6 } };
 
+    if (stage.incense) {
+      const pot = createIncense();
+      pot.position.set(7.6, -0.02, 6.7);
+      game.dynamic.add(pot);
+      this.incense = { obj: pot, gain: stage.incense.first, timer: stage.incense.every, smoke: 0, pulse: 0 };
+    }
+
     this.gates = Array.from({ length: ROWS }, (_, r) => {
       const ring = createTargetRing();
       ring.position.set(colToX(COLS - 1), 0.07, rowToZ(r));
@@ -41,7 +48,7 @@ export class OffenseMode {
 
   get role() { return 'solo'; }
   get monk() { return false; } // apakah pemain ini yang menarik garis Biksu
-  intro() { return [`Stage ${this.index + 1}: ${this.stage.name}`, 'Pilih kartu hantu, lalu klik lingkaran ungu di sisi kanan']; }
+  intro() { return [`Stage ${this.index + 1}: ${this.stage.name}`, this.index ? this.stage.hint : 'Pilih kartu hantu, lalu klik lingkaran ungu di sisi kanan']; }
 
   // ---------- Suasana ----------
   darken() {
@@ -192,12 +199,33 @@ export class OffenseMode {
   update(dt) {
     const { game } = this, gain = min(this.fog, OFFENSE.regen * dt);
     this.fog -= gain; game.energy += gain;
+    if (this.incense) this.burn(dt);
     this.aimBiksu();
     this.replant();
     this.animate(dt);
     // kalah bila tidak sanggup memanggil siapa pun dan arena sudah kosong
-    this.idle = game.energy < CHEAPEST && !game.ghosts.length && !this.seal.dead ? this.idle + dt : 0;
+    this.idle = game.energy < CHEAPEST && !this.incense?.gain && !game.ghosts.length && !this.seal.dead ? this.idle + dt : 0;
     if (this.idle > 1.5) game.finish(false);
+  }
+
+  // Kemenyan: tiap kepulan memberi energi yang lebih kecil dari sebelumnya sampai habis.
+  burn(dt) {
+    const { game, incense: k, stage: { incense: rule } } = this, left = k.gain / rule.first, { x, z } = k.obj.position;
+    k.pulse = max(0, k.pulse - dt * 1.5);
+    k.obj.userData.parts.coals.material.emissiveIntensity = k.gain ? 0.6 + left * 2.4 + k.pulse * 3 + sin(game.time * 7) * 0.2 : 0.05;
+    if (!k.gain) return;
+    k.smoke -= dt;
+    if (k.smoke <= 0) { k.smoke = 0.1; game.fx.incense(v.set(x, 0.85, z), left); }
+    k.timer -= dt;
+    if (k.timer > 0) return;
+    k.timer = rule.every; k.pulse = 1;
+    const gain = Math.round(k.gain);
+    game.energy += gain;
+    game.fx.summon(v.set(x, 0.9, z), 10);
+    game.hooks.shrug({ obj: { position: new THREE.Vector3(x, 0, z) }, def: { height: 1 } }, `+${gain}`);
+    game.hooks.hud(game, true);
+    k.gain *= rule.fade;
+    if (k.gain < INCENSE_OUT) { k.gain = 0; game.hooks.notice('Kemenyan habis', 'Tinggal kabut malam dan tanaman lawan sebagai sumber tenaga'); }
   }
 
   animate(dt) {
@@ -274,6 +302,7 @@ export class OffenseMode {
     this.paint({ sky: this.day.sky, hemi: this.day.hemi, hemiPower: this.day.hemiPower, moon: this.day.moon, moonPower: this.day.moonPower });
     this.game.dynamic.remove(this.seal.obj, ...this.gates);
     this.seal.obj.userData.dispose();
+    if (this.incense) { this.game.dynamic.remove(this.incense.obj); this.incense.obj.userData.dispose(); }
     this.gates.forEach((r) => r.material.dispose());
     this.game.controls.enabled = true;
   }
